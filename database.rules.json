@@ -171,6 +171,14 @@
     "t": {
      ".write": "auth!=null&&!root.child('bans').child(auth.uid).exists()&&newData.parent().parent().parent().child('users/'+auth.uid+'/op/t').val()==='b'&&root.child('market').child(newData.parent().parent().parent().child('users/'+auth.uid+'/op/m').val()).child('k').val()===$k&&root.child('market').child(newData.parent().parent().parent().child('users/'+auth.uid+'/op/m').val()).child('s').val()!==auth.uid&&!newData.parent().parent().parent().child('market').child(newData.parent().parent().parent().child('users/'+auth.uid+'/op/m').val()).exists()&&newData.val()===now"
     },
+    "h": {
+     "$i": {
+      ".write": "auth!=null&&!root.child('bans').child(auth.uid).exists()&&$i.matches(/^[0-6]$/)&&(!data.exists()||data.child('t').val()<now-500000000)&&newData.child('t').val()===now&&newData.child('v').val()>=(root.child('eco').child($k).child('s').exists()?((root.child('catalog').child($k).val()*1.6/(1+3*(root.child('eco').child($k).child('n').exists()?root.child('eco').child($k).child('n').val():0)/((root.child('config/pl').exists()?root.child('config/pl').val():2)+3)))*(2+(now-root.child('eco').child($k).child('t').val())/86400000)+root.child('eco').child($k).child('s').val())/(3+(now-root.child('eco').child($k).child('t').val())/86400000):(root.child('catalog').child($k).val()*1.6/(1+3*(root.child('eco').child($k).child('n').exists()?root.child('eco').child($k).child('n').val():0)/((root.child('config/pl').exists()?root.child('config/pl').val():2)+3))))*0.95-1&&newData.child('v').val()<=(root.child('eco').child($k).child('s').exists()?((root.child('catalog').child($k).val()*1.6/(1+3*(root.child('eco').child($k).child('n').exists()?root.child('eco').child($k).child('n').val():0)/((root.child('config/pl').exists()?root.child('config/pl').val():2)+3)))*(2+(now-root.child('eco').child($k).child('t').val())/86400000)+root.child('eco').child($k).child('s').val())/(3+(now-root.child('eco').child($k).child('t').val())/86400000):(root.child('catalog').child($k).val()*1.6/(1+3*(root.child('eco').child($k).child('n').exists()?root.child('eco').child($k).child('n').val():0)/((root.child('config/pl').exists()?root.child('config/pl').val():2)+3))))*1.05+1",
+      "$f": {
+       ".validate": "$f.matches(/^[vt]$/)&&newData.isNumber()"
+      }
+     }
+    },
     "$o": {
      ".validate": false
     }
