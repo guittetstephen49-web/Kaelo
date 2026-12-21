@@ -171,7 +171,7 @@ select{appearance:none;background:rgba(255,255,255,.05) url("data:image/svg+xml,
 .art{position:absolute;inset:3.4cqw;border-radius:3.6cqw;overflow:hidden;background:radial-gradient(120% 80% at 50% 18%,color-mix(in srgb,var(--rc) 62%,#120f26),#120f26 78%)}
 .art::before{content:"";position:absolute;inset:0;background:var(--pat);opacity:.34;background-size:26cqw}
 .art .ini{position:absolute;inset:0 0 22% 0;display:grid;place-items:center;font:700 40cqw/1 var(--fd);letter-spacing:-.05em;color:rgba(255,255,255,.93);text-shadow:0 1.2cqw 0 rgba(0,0,0,.35)}
-.art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 12%;opacity:0;transition:opacity .6s}.art img.ok{opacity:1}
+.art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 12%;opacity:0;transition:opacity .6s}.art img.ok{opacity:1}.art img.mon{object-fit:contain;object-position:50% 22%;padding:4cqw 4cqw 0}
 .art.wait::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.16) 50%,transparent 65%);animation:shim 1.5s infinite}@keyframes shim{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 .scr{position:absolute;inset:48% 3.4cqw 3.4cqw;border-radius:0 0 3.6cqw 3.6cqw;background:linear-gradient(180deg,transparent,rgba(8,6,20,.72) 48%,rgba(8,6,20,.95))}
 .meta{position:absolute;left:7.5cqw;right:7.5cqw;bottom:6.6cqw;color:#fff}
@@ -195,7 +195,7 @@ select{appearance:none;background:rgba(255,255,255,.05) url("data:image/svg+xml,
 .card.on .art .ini,.card.on .art img{transform:translate(calc(var(--ry)*.09cqw),calc(var(--rx)*-.09cqw)) scale(1.05)}
 .card.on .meta{transform:translate3d(calc(var(--ry)*.13cqw),calc(var(--rx)*-.13cqw),18px) scale(.96)}.card.on .gem,.card.on .qty{transform:translate3d(calc(var(--ry)*.17cqw),calc(var(--rx)*-.17cqw),36px)}
 .aura{position:absolute;inset:-9%;border-radius:14%;background:radial-gradient(closest-side,color-mix(in srgb,var(--rc) 75%,transparent),transparent);opacity:.5;z-index:-1;animation:aur 2.6s ease-in-out infinite alternate}@keyframes aur{to{opacity:.95;transform:scale(1.09)}}
-.card.off .art:has(img.ok) .ini,.card.off .art:has(img.ok)::before{display:none}
+.art:has(img.ok) .ini,.card.off .art:has(img.ok)::before{display:none}
 .card.card.off{--rc:#4a4f6e;--bd:#34374d}.card.off .cf::after{display:none}.card.off .art img.ok{opacity:.3}.card.off .ini{color:rgba(255,255,255,.2);text-shadow:none}.card.off .meta{color:#a9aecb}.card.off .meta em{color:#888dad}
 @media(hover:hover){.card.card.off:hover{--rc:#6a7098;--bd:#50557a}}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:11px}@media(min-width:620px){.grid{grid-template-columns:repeat(auto-fill,minmax(146px,1fr));gap:16px}}
@@ -940,11 +940,13 @@ function bump(u,inc){const d=today(),w=week(),q={...me.q},s={...me.s};
  u[U('q')]=q;u[U('s')]=s;return u}
 const hist=(u,o)=>{u[`hist/${uid}/${pushId()}`]={...o,t:TS};return u};
 function draw(){const n=CONFIG.CARTES_PAR_BOOSTER,out=[];for(let i=0;i<n;i++){let x=rnd()*100,r=0;while(r<5&&x>=CONFIG.TAUX[r])x-=CONFIG.TAUX[r++];while(!POOL[r].length)r=(r+1)%6;out.push(POOL[r][rnd()*POOL[r].length|0])}return out}
-async function openBooster(){let res;const ok=await tx(()=>{const s=stock(),free=s.n>0;if(!free&&!(me.x>0))return null;
-  const cs=draw(),u={},op={t:'o'},add={};res=cs.map((c,i)=>{const isNew=!seen(c.k)&&!add[c.k];add[c.k]=(add[c.k]||0)+1;op['c'+i]=c.k;return{c,isNew}});
+/* prochain booster tiré à l'avance (gardé si on ferme sans déchirer), pour charger ses images en avance */
+let nextPull=null,nextP=null;const prep=()=>{if(!nextPull){nextPull=draw();nextP=preImgs(nextPull).catch(()=>{})}return nextP};
+async function openBooster(){let res,used;const ok=await tx(()=>{const s=stock(),free=s.n>0;if(!free&&!(me.x>0))return null;
+  const cs=used=nextPull||draw(),u={},op={t:'o'},add={};res=cs.map((c,i)=>{const isNew=!seen(c.k)&&!add[c.k];add[c.k]=(add[c.k]||0)+1;op['c'+i]=c.k;return{c,isNew}});
   if(free)u[U('a')]=Math.max(me.a+BMS,Math.ceil(now())-(BMAX-1)*BMS);else u[U('x')]=me.x-1;
   for(const k in add)u[U('cards/'+k)]=qty(k)+add[k];u[U('op')]=op;
-  const ct=f=>cs.filter(f).length;return bump(u,{o:1,r:ct(c=>c.r<=3),p:ct(c=>c.r<=2),m:ct(c=>c.r===0)})});return ok?res:null}
+  const ct=f=>cs.filter(f).length;return bump(u,{o:1,r:ct(c=>c.r<=3),p:ct(c=>c.r<=2),m:ct(c=>c.r===0)})});if(ok&&used===nextPull)nextPull=null;return ok?res:null}
 const T={
  buyPacks:n=>tx(()=>{const v=n*CONFIG.BOOSTER_PRIX;if(me.c<v)return null;return{[U('c')]:me.c-v,[U('x')]:(me.x||0)+n,[U('op')]:{t:'bb',n,v:-v}}}),
  shop:(c,i)=>tx(()=>{const v=price(c)*CONFIG.BOUTIQUE_MULT,d=today();if(me.c<v||me.claims?.['s'+i]===d)return null;return bump({[U('c')]:me.c-v,[U('cards/'+c.k)]:qty(c.k)+1,[U('claims/s'+i)]:d,[U('op')]:{t:'sc',k:c.k,m:'s'+i,v:-v}},{b:1})}),
@@ -961,7 +963,7 @@ const T={
 function shopCards(){const d=today(),R=seeded(d*31337);return CONFIG.BOUTIQUE_RARETES.map((r,i)=>{if(i===0&&d%4===0)r=0;const p=POOL[r];return p[R()*p.length|0]})}
 
 /* ================= IMAGES (AniList, puis Jikan/MyAnimeList) ================= */
-const PRE={a:'https://s4.anilist.co/file/anilistcdn/',j:'https://cdn.myanimelist.net/'};
+const PRE={a:'https://s4.anilist.co/file/anilistcdn/',j:'https://cdn.myanimelist.net/',p:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/'};
 const imgC=LS.get('img',{}), shared={}, pend=new Map(), saveImg=(()=>{let t;return()=>{clearTimeout(t);t=setTimeout(()=>LS.set('img',imgC),800)}})();
 const packU=u=>{for(const k in PRE)if(u&&u.startsWith(PRE[k]))return k+':'+u.slice(PRE[k].length).split('?')[0];return null};
 const unpackU=s=>s&&s[1]===':'?PRE[s[0]]+s.slice(2):null;
@@ -986,35 +988,42 @@ function assign(list,nodes){for(const c of list){if(imgC[c.k]?.[1]===':')continu
 function setImg(c,s,share){if(!s)return;imgC[c.k]=s;saveImg();const p=pend.get(c.k);if(p){pend.delete(c.k);p.ok(unpackU(s))}
  // cartes déjà à l'écran avec leurs initiales : l'image arrive aussi chez elles
  $$(`.card[data-k="${c.k}"] .art:not([data-img]):not(.wait)`).forEach(e=>{if(!e.querySelector('img'))showImg(e)});
- if(share&&!db.demo&&!shared[c.an.slug]?.[c.k])db.update({[`img/${c.an.slug}/${c.k}`]:s}).catch(()=>{})}
+ if(share&&s[0]!=='p'&&!db.demo&&!shared[c.an.slug]?.[c.k])db.update({[`img/${c.an.slug}/${c.k}`]:s}).catch(()=>{})}
 const left=l=>l.filter(c=>imgC[c.k]?.[1]!==':');
 async function byMedia(a,list,max=8){const F='characters(page:$p,perPage:25,sort:FAVOURITES_DESC){pageInfo{hasNextPage}nodes{name{full alternative alternativeSpoiler}image{large}}}';
  for(let p=a.pg||1;p<=max&&left(list).length;p++){const d=await gql(`query($s:String,$p:Int){Media(search:$s,type:ANIME,sort:SEARCH_MATCH){${F}}}`,{s:a.search,p}),m=d?.Media;if(!m)break;a.nodes=(a.nodes||[]).concat(m.characters.nodes.map(n=>({names:names(n),img:n.image.large})));a.pg=p+1;assign(list,a.nodes);if(!m.characters.pageInfo.hasNextPage){a.pg=99;break}}
  if(a.nodes)assign(list,a.nodes)}
-async function byName(list,prio){for(let i=0;i<list.length;i+=5){const g=list.slice(i,i+5),q=g.map((c,j)=>`c${j}:Page(perPage:10){characters(search:${JSON.stringify(noPar(c.name))},sort:FAVOURITES_DESC){name{full alternative alternativeSpoiler}image{large}media(perPage:6){nodes{title{romaji english}}}}}`).join(' ');
-  const d=await gql(`{${q}}`,undefined,prio);if(!d)continue;g.forEach((c,j)=>{const A=[c.an.search,c.an.name].map(x=>toks(x).filter(t=>t.length>2));
-   const ok=(d['c'+j]?.characters||[]).filter(n=>n.media.nodes.some(m=>[m.title.romaji,m.title.english].some(t=>{const s=toks(t||'');return A.some(a=>a.length&&a.filter(x=>s.includes(x)).length>=Math.ceil(a.length*.6))})));
-   assign([c],ok.map(n=>({names:names(n),img:n.image.large})))})}}
+async function byName(list,prio){for(let i=0;i<list.length;i+=6){const g=list.slice(i,i+6);
+ for(let pg=1;pg<=(prio?3:1);pg++){const l=left(g);if(!l.length)break;const d=await gql('{'+l.map((c,j)=>`c${j}:Page(page:${pg},perPage:50){characters(search:${JSON.stringify(noPar(c.name))},sort:SEARCH_MATCH){name{full alternative alternativeSpoiler}image{large}media(perPage:4){nodes{title{romaji english}}}}}`).join(' ')+'}',undefined,prio);if(!d)break;let full=false;
+  l.forEach((c,j)=>{const A=[c.an.search,c.an.name].map(x=>toks(x).filter(t=>t.length>2)),R=d['c'+j]?.characters||[];if(R.length===50)full=true;
+   assign([c],R.filter(n=>n.media.nodes.some(m=>[m.title.romaji,m.title.english].some(t=>{const s=toks(t||'');return A.some(a=>a.length&&a.filter(x=>s.includes(x)).length>=Math.ceil(a.length*.6))}))).map(n=>({names:names(n),img:n.image.large})))});if(!full)break}}}
+/* les créatures de Pokémon ne sont pas sur AniList : PokéAPI les a toutes */
+const byPoke=list=>Promise.allSettled(list.filter(c=>c.an.slug==='pokemon').map(async c=>{const r=await fetch('https://pokeapi.co/api/v2/pokemon-species/'+slug(c.name));if(r.ok)setImg(c,'p:'+(await r.json()).id+'.png')}));
 /* Jikan donne tous les personnages d'un animé en une fois : lancé en même temps qu'AniList */
 async function jikan(a){const J=async u=>{for(let i=0;;i++){const r=await fetch('https://api.jikan.moe/v4/'+u);if(r.ok)return(await r.json()).data;if(i>1)throw Error(r.status);await wait(1500)}};
  const s=await J('anime?type=tv&limit=1&q='+encodeURIComponent(a.search));if(!s?.[0])return[];await wait(400);return(await J(`anime/${s[0].mal_id}/characters`)).map(x=>({names:[x.character.name.replace(',','')],img:x.character.images?.jpg?.image_url}))}
 async function byJikan(a,list){a.jk??=jikan(a).catch(e=>{setTimeout(()=>a.jk=undefined,6e4);throw e});assign(list,await a.jk)}
 /* carte ouverte en grand : recherche immédiate, sans attendre la file */
-async function rushImg(c){if(imgC[c.k]?.[1]===':')return;delete imgC[c.k];noImg.delete(c.k);if(!shared[c.an.slug])return;await Promise.allSettled([byName([c],true),byJikan(c.an,[c])])}
+async function rushImg(c){if(imgC[c.k]?.[1]===':')return;delete imgC[c.k];noImg.delete(c.k);if(!shared[c.an.slug])return;await byPoke([c]);if(left([c]).length)await Promise.allSettled([byName([c],true),byJikan(c.an,[c])]);const p=pend.get(c.k);if(p&&!imgBusy){pend.delete(c.k);p.ok(null)}}
+/* précharge les images d'un tirage (réseau + décodage) pour qu'elles soient là au moment du retournement */
+const hot=new Map;
+async function preImgs(cs){const u=[...new Set(cs)];await Promise.all([...new Set(u.map(c=>c.an))].map(async a=>{if(!shared[a.slug]){const m=await db.get('img/'+a.slug).catch(()=>null)||{};shared[a.slug]??=m}for(const c of u)if(c.an===a&&shared[a.slug][c.k])setImg(c,shared[a.slug][c.k])}));
+ const ready=c=>{const x=unpackU(imgC[c.k]);if(!x||hot.has(c.k))return;const i=new Image;i.referrerPolicy='no-referrer';i.src=x;return i.decode().then(()=>{if(hot.size>120)hot.clear();hot.set(c.k,1)}).catch(()=>{})};
+ u.forEach(ready);let l=left(u);if(l.length){await byPoke(l);l=left(l);if(l.length)await byName(l,true).catch(()=>{});l=left(l);if(l.length)await Promise.allSettled([...new Set(l.map(c=>c.an))].map(a=>byJikan(a,l.filter(c=>c.an===a))))}await Promise.all(u.map(ready))}
 const noImg=new Set; // cartes non possédées introuvables : on ne réessaie qu'une fois obtenues
 let imgQ=[],imgT=0,imgBusy=false;
 async function resolveImgs(a,list,deep){ // un animé à la fois
  if(!shared[a.slug]){shared[a.slug]=await db.get('img/'+a.slug).catch(()=>null)||{};for(const k in shared[a.slug])if(BYK[k])setImg(BYK[k],shared[a.slug][k])}
- let l=left(list);if(!l.length)return;const jk=byJikan(a,l).catch(()=>{});
- try{if(a.nodes)assign(l,a.nodes);l=left(l);if(deep||l.length>=4)await byMedia(a,l,deep?20:10);const mine=deep?left(l):left(l).filter(c=>qty(c.k));if(mine.length)await byName(mine);if((l=left(l)).length&&!deep&&(a.pg||1)<3)await byMedia(a,l,2)}catch(e){a.err=1}
+ let l=left(list);if(!l.length)return;const jk=byJikan(a,l).catch(()=>{});await byPoke(l);l=left(l);
+ try{if(a.nodes)assign(l,a.nodes);l=left(l);if(deep||l.length>=4)await byMedia(a,l,deep?20:10);if((l=left(l)).length)await byName(l);if((l=left(l)).length&&!deep&&(a.pg||1)<3)await byMedia(a,l,2)}catch(e){a.err=1}
  if(left(l).length)await jk;l=left(l);
- for(const c of left(l)){if(!a.err){if(qty(c.k))imgC[c.k]='#'+today();else noImg.add(c.k)};const p=pend.get(c.k);if(p){pend.delete(c.k);p.ok(null)}}a.err=0;saveImg()}
+ for(const c of left(l)){if(!a.err){if(qty(c.k))imgC[c.k]='%'+today();else noImg.add(c.k)};const p=pend.get(c.k);if(p){pend.delete(c.k);p.ok(null)}}a.err=0;saveImg()}
 async function pumpImgs(){if(imgBusy)return;imgBusy=true;while(imgQ.length){const a=imgQ[imgQ.length-1].an,l=imgQ.filter(c=>c.an===a);imgQ=imgQ.filter(c=>c.an!==a);await resolveImgs(a,l).catch(()=>{});for(const c of l){const p=pend.get(c.k);if(p){pend.delete(c.k);p.ok(null)}}}imgBusy=false}
-function getImg(c){const v=imgC[c.k];if(v?.[1]===':')return Promise.resolve(unpackU(v));if(v&&v[0]==='#'&&today()-v.slice(1)<7||!qty(c.k)&&noImg.has(c.k))return Promise.resolve(null);
+function getImg(c){const v=imgC[c.k];if(v?.[1]===':')return Promise.resolve(unpackU(v));if(v&&v[0]==='%'&&today()-v.slice(1)<7||!qty(c.k)&&noImg.has(c.k))return Promise.resolve(null);
  let p=pend.get(c.k);if(!p){p={};p.p=new Promise(r=>p.ok=r);pend.set(c.k,p);imgQ.push(c);clearTimeout(imgT);imgT=setTimeout(pumpImgs,250)}return p.p}
 const imgIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){imgIO.unobserve(e.target);showImg(e.target)}}),{rootMargin:'250px'});
-async function showImg(el){const c=BYK[el.closest('.card').dataset.k];el.removeAttribute('data-img');const slow=setTimeout(()=>el.classList.add('wait'),60);const u=await getImg(c);
- if(u&&el.isConnected){const i=new Image;i.alt='';i.decoding='async';i.referrerPolicy='no-referrer';i.src=u;try{await i.decode();el.append(i);requestAnimationFrame(()=>requestAnimationFrame(()=>i.classList.add('ok')))}catch{}}clearTimeout(slow);el.classList.remove('wait')}
+async function showImg(el){const c=BYK[el.closest('.card').dataset.k];el.removeAttribute('data-img');const fast=hot.has(c.k)&&unpackU(imgC[c.k]),slow=setTimeout(()=>el.classList.add('wait'),60),u=fast||await getImg(c);
+ if(u&&el.isConnected){const i=new Image;i.alt='';i.decoding='async';i.referrerPolicy='no-referrer';i.src=u;if(imgC[c.k]?.[0]==='p')i.className='mon';if(fast){i.classList.add('ok');i.style.transition='none'}try{if(!fast)await i.decode();el.append(i);if(!fast)requestAnimationFrame(()=>requestAnimationFrame(()=>i.classList.add('ok')))}catch{}}clearTimeout(slow);el.classList.remove('wait')}
 const watchImgs=r=>$$('.art[data-img]',r).forEach(e=>imgIO.observe(e));
 new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1&&(n.querySelector('.art[data-img]')))watchImgs(n)}).observe(document.body,{childList:true,subtree:true});
 
@@ -1067,7 +1076,7 @@ function inspect(k){const c=BYK[k],q=qty(k);if(!shared[c.an.slug])db.get('img/'+
 const packH=()=>`<div class="pk"><svg viewBox="0 0 100 100"><use href="#mark"/></svg><span class="logo"><b>${esc(GAME_NAME)}</b></span><small>6 cartes</small></div>`;
 let opening=false,hasCfg=true;const NOCFG=()=>hasCfg?'Le serveur a refusé l’ouverture. Recharge la page et réessaie.':'Le jeu n’est pas encore lancé : l’admin doit se connecter une fois.';
 async function openFlow(){if(opening)return;const s=stock();if(!s.n&&!(me.x>0))return fail(`Plus de booster. Prochain dans ${mmss(s.left)}.`);
- opening=true;try{if(skip){const r=await act($('#obtn'),openBooster(),NOCFG());if(r){vib(20);SFX.flip();recap([r])}return}
+ opening=true;prep();try{if(skip){const r=await act($('#obtn'),openBooster(),NOCFG());if(r){vib(20);SFX.flip();recap([r]);prep()}return}
  const o=document.createElement('div');o.id='open';o.innerHTML=`<button class="x" data-x aria-label="Fermer">${ic('x')}</button><div class="pw"><div class="pack" role="button" tabindex="0" aria-label="Déchirer le booster : glisse vers la droite, ou appuie sur Entrée"><div class="peek">${BACK}</div><i class="leak"></i><div class="half b">${packH()}</div><div class="half t rest">${packH()}</div><div class="half t flap">${packH()}</div><i class="edge"></i><i class="guide"><b></b></i></div><p class="hint">Attrape le haut du sachet et glisse pour le déchirer</p></div>`;document.body.append(o);
  const p=$('.pack',o);
  /* déchirure : « goal » suit la souris, « cut » la rattrape en douceur. Elle ne se referme pas quand on relâche. */
@@ -1077,18 +1086,18 @@ async function openFlow(){if(opening)return;const s=stock();if(!s.n&&!(me.x>0))r
   p.onpointermove=e=>{if(sx===null)return;const d=(e.clientX-sx)/p.offsetWidth;if(!dir){if(Math.abs(d)<.03)return;dir=d<0?-1:1;p.classList.toggle('rtl',dir<0);p.classList.add('cutting')}goal=clamp(Math.max(goal,base+d*dir*1.12),0,1);if(goal>.93)goal=1};
   p.onpointerup=p.onpointercancel=()=>{sx=null;p.classList.remove('grab')};p.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();dir=dir||1;p.classList.add('cutting');goal=1}}});
  if(!ok){o.remove();return}
- p.onpointerdown=p.onpointermove=null;p.classList.add('wait');
+ p.onpointerdown=p.onpointermove=null;p.classList.add('wait');const imgs=nextP;
  const r=await act(null,openBooster(),NOCFG());if(!r){o.remove();return}
- const top=Math.min(...r.map(x=>x.c.r));o.style.setProperty('--gc',HEX[top]);p.classList.add('torn');SFX.tear();vib([30,40,60]);await wait(REDUCED?0:420);burst(...mid(p),{c:top?[HEX[top],'#fff']:RAIN,n:34,s:9});
+ await Promise.race([imgs,wait(3500)]);const top=Math.min(...r.map(x=>x.c.r));o.style.setProperty('--gc',HEX[top]);p.classList.add('torn');SFX.tear();vib([30,40,60]);await wait(REDUCED?0:420);burst(...mid(p),{c:top?[HEX[top],'#fff']:RAIN,n:34,s:9});
  const f=document.createElement('div');f.className='flash';o.append(f);f.animate([{opacity:0},{opacity:.75,offset:.3},{opacity:0}],{duration:700,easing:'ease-out'});await wait(REDUCED?50:230);
  $('.pw',o).remove();const w=document.createElement('div');w.style.cssText='display:grid;justify-items:center;gap:22px;width:100%';w.innerHTML=`<div class="table">${r.map((x,i)=>`<div class="fc r${x.c.r}" data-i="${i}" role="button" tabindex="0" aria-label="Révéler la carte ${i+1}"><div class="fl">${BACK}${cardH(x.c,{tag:'div'})}</div></div>`).join('')}</div><div class="row"><button class="btn lg" id="all">Tout révéler</button></div>`;o.append(w);
- const F=$$('.fc',w),tb=$('.table',w).getBoundingClientRect();if(!REDUCED)F.forEach((e,i)=>{const q=e.getBoundingClientRect(),dx=tb.left+tb.width/2-q.left-q.width/2,dy=tb.top+tb.height/2-q.top-q.height/2;e.animate([{transform:`translate(${dx}px,${dy+90}px) scale(.5)`,opacity:0},{transform:`translate(${dx+(i-2.5)*tb.width*.1}px,${dy+Math.abs(i-2.5)*9}px) rotate(${(i-2.5)*9}deg)`,opacity:1,offset:.45},{transform:`translate(${dx+(i-2.5)*tb.width*.1}px,${dy+Math.abs(i-2.5)*9}px) rotate(${(i-2.5)*9}deg)`,offset:.65},{transform:'none'}],{duration:1150,easing:'cubic-bezier(.3,.9,.3,1)',fill:'backwards'})});
+ $$('.art[data-img]',w).forEach(showImg);const F=$$('.fc',w),tb=$('.table',w).getBoundingClientRect();if(!REDUCED)F.forEach((e,i)=>{const q=e.getBoundingClientRect(),dx=tb.left+tb.width/2-q.left-q.width/2,dy=tb.top+tb.height/2-q.top-q.height/2;e.animate([{transform:`translate(${dx}px,${dy+90}px) scale(.5)`,opacity:0},{transform:`translate(${dx+(i-2.5)*tb.width*.1}px,${dy+Math.abs(i-2.5)*9}px) rotate(${(i-2.5)*9}deg)`,opacity:1,offset:.45},{transform:`translate(${dx+(i-2.5)*tb.width*.1}px,${dy+Math.abs(i-2.5)*9}px) rotate(${(i-2.5)*9}deg)`,offset:.65},{transform:'none'}],{duration:1150,easing:'cubic-bezier(.3,.9,.3,1)',fill:'backwards'})});
  await wait(REDUCED?0:900);let busy=Promise.resolve(),n=0;
  await new Promise(res=>{$('[data-x]',o).onclick=()=>res();const rev=(e,fast)=>{if(e.q)return;e.q=1;busy=busy.then(()=>reveal(o,e,r[+e.dataset.i],fast)).then(()=>{if(++n===6){$('#all',o).textContent='Continuer';$('#all',o).onclick=()=>res()}})};
   F.forEach(e=>{e.onclick=()=>rev(e);e.onkeydown=k=>{if(k.key==='Enter'||k.key===' '){k.preventDefault();rev(e)}}});$('#all',o).onclick=()=>[...F].sort((a,b)=>r[b.dataset.i].c.r-r[a.dataset.i].c.r).forEach(e=>rev(e,1))});
- o.style.transition='opacity .25s';o.style.opacity=0;setTimeout(()=>o.remove(),260);recap([r])}finally{opening=false}}
+ o.style.transition='opacity .25s';o.style.opacity=0;setTimeout(()=>o.remove(),260);recap([r]);if(stock().n||me.x>0)prep()}finally{opening=false}}
 async function reveal(o,e,x,fast){const c=x.c,tag=()=>{e.insertAdjacentHTML('beforeend',`<span class="badge tag ${x.isNew?'n':''}" ${x.isNew?'':'style="background:#38345c"'}>${x.isNew?'Nouveau':'Doublon'}</span>`);watchImgs(e)};
- if(c.r===0&&!REDUCED){SFX.myth();vib([40,60,40,60,200]);const z=document.createElement('div');z.className='cine r0';z.innerHTML=`<div class="fc r0" style="--gc:#ff3b5c"><div class="fl">${BACK}${cardH(c,{tag:'div'})}</div></div>`;o.append(z);const k=$('.fc',z);
+ if(c.r===0&&!REDUCED){SFX.myth();vib([40,60,40,60,200]);const z=document.createElement('div');z.className='cine r0';z.innerHTML=`<div class="fc r0" style="--gc:#ff3b5c"><div class="fl">${BACK}${cardH(c,{tag:'div'})}</div></div>`;o.append(z);$$('.art[data-img]',z).forEach(showImg);const k=$('.fc',z);
   k.animate([{transform:'scale(.3)',opacity:0},{transform:'scale(1)',opacity:1,offset:.35},{transform:'translate(-4px,2px) scale(1.03)',offset:.6},{transform:'translate(5px,-3px) scale(1.05)',offset:.75},{transform:'translate(-5px,-2px) scale(1.08)',offset:.9},{transform:'scale(1.1)'}],{duration:1150});await wait(1100);
   z.insertAdjacentHTML('afterbegin','<div class="rays"></div>');const f=document.createElement('div');f.className='flash';z.append(f);f.animate([{opacity:0},{opacity:1,offset:.2},{opacity:0}],{duration:800});k.classList.add('rev');burst(innerWidth/2,innerHeight/2,{c:RAIN,n:40,s:13});z.classList.add('quake');z.insertAdjacentHTML('beforeend','<h2>Mythique !</h2>');
   const kc=$('.card',k),b=k.getBoundingClientRect();for(let i=0;i<30&&!z.stop;i++){tilt(kc,b.left+b.width*(.5+.4*Math.sin(i/5)),b.top+b.height*(.5+.3*Math.cos(i/5)));if(i===10)z.onclick=()=>z.stop=1;await wait(80)}
@@ -1114,7 +1123,7 @@ const PG={};
 PG.home={h(){const q=quests(),own=owned().length;return `${demoNote()}<div class="home"><section class="stage"><div class="glowp"></div><h1>Ouvre ton booster</h1><div class="pack" data-act="open" role="button" tabindex="0" aria-label="Ouvrir un booster">${packH()}</div><div class="pips" id="pips" aria-hidden="true">${'<i></i>'.repeat(BMAX)}</div><p id="tim" class="num"></p><button class="btn pri lg" id="obtn" data-act="open">Ouvrir un booster</button><div class="row wrap" style="justify-content:center"><label class="sw"><input type="checkbox" id="skp" ${skip?'checked':''}><i></i> Passer l’animation</label><button class="btn s" id="many" data-act="many"></button></div></section>
  <div><section class="glass panel"><div class="row sp" style="margin-bottom:12px"><h2>Quêtes du jour</h2><button class="link" data-go="quests">Tout voir</button></div>${q.d.map(qH).join('')}</section><section class="glass panel"><div class="row sp" style="margin-bottom:10px"><h2>Ma collection</h2><b class="num">${N(own)} / ${N(CARDS.length)}</b></div>${bar(own/CARDS.length)}</section>
  <section class="glass panel"><h2 style="margin-bottom:12px">Chances par carte</h2><div class="rate">${RAR.map(r=>`<span class="row r${r.i}"><span class="row" style="gap:3px;width:70px">${shards(r.i)}</span>${r.n}</span>${bar(CONFIG.TAUX[r.i]/41,r.c)}<b class="num">${String(CONFIG.TAUX[r.i]).replace('.',',')} %</b>`).join('')}</div></section></div></div>`},
- tick(){if(!$('#tim'))return;const s=stock(),x=me.x||0;$$('#pips i').forEach((e,i)=>e.classList.toggle('f',i<s.n));$('#tim').innerHTML=`<b>${s.n}/${BMAX}</b> gratuits${x?` · <b>${x}</b> en réserve`:''} · ${s.n>=BMAX?'stock plein':`prochain dans <b>${mmss(s.left)}</b>`}`;$('#obtn').disabled=!s.n&&!x;const m=$('#many');m.classList.toggle('hide',s.n<2);m.textContent=`Ouvrir les ${s.n} d’un coup`}};
+ tick(){if(!$('#tim'))return;if(!nextPull&&!opening&&(stock().n||me.x>0))prep();const s=stock(),x=me.x||0;$$('#pips i').forEach((e,i)=>e.classList.toggle('f',i<s.n));$('#tim').innerHTML=`<b>${s.n}/${BMAX}</b> gratuits${x?` · <b>${x}</b> en réserve`:''} · ${s.n>=BMAX?'stock plein':`prochain dans <b>${mmss(s.left)}</b>`}`;$('#obtn').disabled=!s.n&&!x;const m=$('#many');m.classList.toggle('hide',s.n<2);m.textContent=`Ouvrir les ${s.n} d’un coup`}};
 function qH(q){const done=q.v>=q.g;return `<div class="q ${q.got?'got':done?'done':''}"><div><b>${q.t}</b><div class="row" style="margin-top:8px"><div class="grow">${bar(q.v/q.g,done?'var(--goldg)':'')}</div><span class="sm mut num">${N(Math.min(q.v,q.g))}/${N(q.g)}</span></div></div>${q.got?'<span class="badge">Reçu</span>':done?`<button class="btn gold s pulse" data-act="claim" data-q="${q.k}">+${N(q.p)} ${coin}</button>`:`<span class="row num" style="gap:5px;font-weight:600">${N(q.p)} ${coin}</span>`}</div>`}
 PG.quests={h(){const q=quests(),l=q[V.qs];if(V.qs==='a')l.sort((a,b)=>(a.got-b.got)||((b.v>=b.g)-(a.v>=a.g))||b.v/b.g-a.v/a.g);const p=paris(),wl=p.left+((6-(p.d+3)%7)*DAY);return `<div class="hd"><h1>Quêtes</h1><span class="mut num">${V.qs==='d'?'Nouvelles quêtes dans '+mmss(p.left):V.qs==='w'?`Fin dans ${Math.floor(wl/DAY)} j ${Math.floor(wl%DAY/36e5)} h`:pl(l.filter(x=>x.got).length,'succès','succès')+' sur '+l.length}</span></div>${seg('qs',[['d','Jour'],['w','Semaine'],['a','Succès']],V.qs)}${l.map((x,i)=>`<div class="st" style="--i:${i}">${qH(x)}</div>`).join('')}`}};
 PG.shop={h(){const l=shopCards(),d=today();return `<div class="hd"><h1>Boutique</h1><span class="mut num">Nouvelle sélection dans ${mmss(paris().left)}</span></div><section class="glass panel row wrap" style="gap:20px;margin-bottom:22px"><div class="pack" style="width:104px;animation:none">${packH()}</div><div class="grow" style="min-width:200px"><h2>Booster</h2><p class="mut" style="margin:4px 0 12px">6 cartes, ajoutées à ta réserve. En réserve : <b class="num">${me.x||0}</b></p><div class="row wrap">${[1,5].map(n=>`<button class="btn ${n===1?'pri':''}" data-act="packs" data-n="${n}" ${me.c<n*CONFIG.BOOSTER_PRIX?'disabled':''}>${n} booster${n>1?'s':''} · ${N(n*CONFIG.BOOSTER_PRIX)} ${coin}</button>`).join('')}</div></div></section>
@@ -1185,7 +1194,7 @@ const ACT={
  copyId:()=>navigator.clipboard?.writeText(uid).then(()=>toast('Identifiant copié'),()=>fail('Copie impossible.')),
  logout:async()=>{await fa.signOut();history.replaceState(null,'',location.pathname+location.search);location.reload()},
  aGive:async e=>{const n=$('#an').value.trim().toLowerCase(),v=Math.floor(+$('#av').value);if(!/^[a-z0-9_]{3,16}$/.test(n)||!(v>0))return fail('Indique un pseudo et un montant.');const to=await db.get('names/'+n);if(!to)return fail('Pseudo introuvable.');if(await act(e,db.update({[`mail/${to}/${pushId()}`]:{t:'g',n:v,d:TS}}).then(()=>true)))toast(`${N(v)} pièces envoyées`,'var(--gold)')},
- aImg:async e=>{const a=ANIMES.find(x=>x.slug===$('#aa').value),m=$('#aim');e.classList.add('load');a.cards.forEach(c=>{if(imgC[c.k]?.[0]==='#')delete imgC[c.k]});const t=setInterval(()=>m.textContent=`${a.cards.length-left(a.cards).length}/${a.cards.length} images trouvées`,600);await resolveImgs(a,a.cards,true).catch(()=>{});clearInterval(t);m.textContent=`Terminé : ${a.cards.length-left(a.cards).length}/${a.cards.length} images. Sans image : ${left(a.cards).map(c=>c.name).join(', ')||'aucune'}`;e.classList.remove('load')},
+ aImg:async e=>{const a=ANIMES.find(x=>x.slug===$('#aa').value),m=$('#aim');e.classList.add('load');a.cards.forEach(c=>{if(imgC[c.k]?.[0]==='%')delete imgC[c.k]});const t=setInterval(()=>m.textContent=`${a.cards.length-left(a.cards).length}/${a.cards.length} images trouvées`,600);await resolveImgs(a,a.cards,true).catch(()=>{});clearInterval(t);m.textContent=`Terminé : ${a.cards.length-left(a.cards).length}/${a.cards.length} images. Sans image : ${left(a.cards).map(c=>c.name).join(', ')||'aucune'}`;e.classList.remove('load')},
  aStats:async e=>{const l=await act(e,db.get('names'));if(!l)return;const u=Object.entries(l),b=$('#ast');b.innerHTML=`<p style="margin-bottom:8px"><b class="num">${u.length}</b> joueurs</p>`;for(const [,id] of u.slice(0,60)){const x=await db.get('users/'+id);if(x)b.insertAdjacentHTML('beforeend',`<div class="li"><b class="grow ell">${esc(x.n)}</b><span class="sm num mut">${N(Object.values(x.cards||{}).filter(q=>q>0).length)} cartes · ${N(x.s?.o||0)} boosters</span><b class="num">${N(x.c)} ${coin}</b></div>`)}}
 };
 function picker(root,box,q,l,cb,n){const f=()=>{const s=slug(q.value).replace(/-/g,' ');box.innerHTML=l.filter(c=>!s||c.s.includes(s)).slice(0,60).map(c=>cardH(c,{act:'pk',q:n(c.k)})).join('')||'<p class="mut">Aucune carte</p>'};q.oninput=f;f();box.addEventListener('click',e=>{const c=e.target.closest('.card');if(c){e.stopPropagation();cb(BYK[c.dataset.k],c)}})}
