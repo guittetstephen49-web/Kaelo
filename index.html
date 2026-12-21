@@ -2810,9 +2810,14 @@ const loadA={},needA=a=>shared[a.slug]?0:loadA[a.slug]??=loadShared(a);
 let imgW=0;
 // la première demande sur un animé ramène aussi ses autres cartes : la suite de la liste est déjà prête
 const wTried=new Set;
-async function imgWork(){imgW++;while(imgQ.length){const c=imgQ.pop(),a=c.an,g=[c];try{await needA(a);if(left([c]).length&&WIKI[a.slug]&&!wTried.has(c.k)){const l=[c,...imgQ.filter(x=>x.an===a),...a.cards].filter((x,i,L)=>L.indexOf(x)===i&&!wTried.has(x.k)&&imgC[x.k]?.[1]!==':').slice(0,25);l.forEach(x=>wTried.add(x.k));await byWiki(a,l).catch(()=>l.forEach(x=>x!==c&&wTried.delete(x.k)))}
-  if(left(g).length){await byPoke(g);if(left(g).length)await byWikiSearch(c).catch(()=>{});if(left(g).length)await byKitsu(g)}if(left(g).length){slowQ.push(c);pumpSlow()}}catch(e){console.warn(e)}release(g)}imgW--}
-function pumpImgs(){for(let n=Math.min(12-imgW,imgQ.length);n>0;n--)imgWork()}
+// 1) images groupées par animé  2) les cartes restantes une par une, sans bloquer les suivantes
+async function imgWork(){imgW++;while(imgQ.length){const c=imgQ.pop(),a=c.an;let more=1;try{const sh=needA(a);if(a.slug==='pokemon'){await sh;if(left([c]).length)await byPoke([c])}
+  else if(left([c]).length&&WIKI[a.slug]&&!wTried.has(c.k)){const l=[c,...imgQ.filter(x=>x.an===a),...a.cards].filter((x,i,L)=>L.indexOf(x)===i&&!wTried.has(x.k)&&imgC[x.k]?.[1]!==':').slice(0,25);l.forEach(x=>wTried.add(x.k));const p=byWiki(a,l);for(const x of l)wWait[x.k]=p.catch(()=>{});await p.catch(()=>l.forEach(x=>x!==c&&wTried.delete(x.k)))}else if(wWait[c.k]){soft.push(c);more=0}}catch(e){console.warn(e)}
+  if(more&&left([c]).length)soft.push(c);else if(more)release([c]);pumpSoft()}imgW--}
+const wWait={},soft=[];let softW=0;
+async function softWork(){softW++;while(soft.length){const c=soft.pop(),g=[c];try{await wWait[c.k];await needA(c.an);if(left(g).length)await byWikiSearch(c).catch(()=>{});if(left(g).length)await byKitsu(g);if(left(g).length){slowQ.push(c);pumpSlow()}}catch(e){console.warn(e)}release(g)}softW--}
+function pumpSoft(){for(let n=Math.min(8-softW,soft.length);n>0;n--)softWork()}
+function pumpImgs(){for(let n=Math.min(16-imgW,imgQ.length);n>0;n--)imgWork()}
 /* prépare les prochaines cartes de la liste avant qu'on y arrive */
 function ahead(cs){for(const c of cs)if(imgC[c.k]===undefined&&!noImg.has(c.k))getImg(c,true)}
 function getImg(c,low){const v=imgC[c.k];if(v?.[1]===':')return Promise.resolve(unpackU(v));if(v&&v[0]==='^'&&today()-v.slice(1)<7||!qty(c.k)&&noImg.has(c.k))return Promise.resolve(null);
