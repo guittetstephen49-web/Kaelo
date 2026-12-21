@@ -274,6 +274,7 @@
 | Ulysse 31 | 12 | 1 | 1 | 2 | 2 | 3 | 3 |
 | Cobra | 15 | 1 | 1 | 3 | 3 | 3 | 4 |
 | TOTAL | 9718 | 634 | 994 | 1518 | 2121 | 2200 | 2251 |
+| Zenless Zone Zero | 141 | 9 | 19 | 28 | 22 | 30 | 33 |
 
 ## Entrées retirées (11)
 
@@ -425,4 +426,3 @@
 - Dandadan : Ken Takakura → Ken Takakura (Okarun)
 - Bocchi the Rock! : Michiko Gotoh → Gotoh Michiko
 - Sailor Moon : Tuxedo Mask → Mamoru Chiba
-| Zenless Zone Zero | 141 | 9 | 19 | 28 | 22 | 30 | 33 |
