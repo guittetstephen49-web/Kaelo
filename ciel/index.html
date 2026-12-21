@@ -139,6 +139,8 @@ svg.i{width:1.35em;height:1.35em;fill:none;stroke:currentColor;stroke-width:1.9;
 /* ---- décor ---- */
 #sky,#skyf{position:fixed;inset:0;width:100vw;height:100lvh;z-index:-2;pointer-events:none;display:block}
 #skyf{z-index:-3;background:radial-gradient(60vmax 30vmax at 55% 78%,rgba(255,185,138,.75),transparent 70%),linear-gradient(180deg,#070d2b,#1c2f7d 46%,#a9649b 74%,#ffb98a 92%)}
+/* sans aucune 3D : l'image du ciel descend quand on prend de l'altitude */
+html.nogl{background:var(--skyt,#070d2b)}.nogl #skyf{background:var(--skyi) 50% 100%/cover no-repeat;-webkit-mask:linear-gradient(transparent,#000 42%);mask:linear-gradient(transparent,#000 42%);filter:brightness(calc(1 - var(--veil,0)*.85));transform:translateY(calc(var(--alt,0)*46%)) scale(1.04);transform-origin:50% 100%;transition:transform 1.1s var(--io),filter .8s}.nogl.flying #skyf{filter:brightness(.62)}
 #stars,#halo{display:none}
 #fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:90}
 #stage{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
@@ -3160,12 +3162,15 @@ void main(){vec2 p=(gl_FragCoord.xy-.5*R)/R.y;float hz=-.17-cam,e=p.y-hz;vec3 c=
  const S={T:0,cam:0,trav:0,sp:.02,dim:0,veil:0,sx:.12,sy:-.03,star:1,fx:0,fy:0,fi:0,fw:6,cx:.5,cy:.3,cl:.3,ci:0,ca:.6,sc:0,alt:0}, col={fc:[1,1,1],cc:[.8,.92,1]};
  let P=null; const an=new Map; // animations en cours : clé -> {a,b,t,d,e}
  const E={io:x=>x<.5?4*x*x*x:1-(-2*x+2)**3/2,out:x=>1-(1-x)**4,in:x=>x*x*x,lin:x=>x};
- const to=(k,b,d=900,e='io')=>new Promise(r=>{if(REDUCED||frozen||!d){S[k]=b;an.delete(k);r();kick();return}an.get(k)?.r();an.set(k,{a:S[k],b,t:0,d,e:E[e],r});kick()});
+ const to=(k,b,d=900,e='io')=>new Promise(r=>{if(REDUCED||frozen||!d||!ok){S[k]=b;an.delete(k);r();kick();return}an.get(k)?.r();an.set(k,{a:S[k],b,t:0,d,e:E[e],r});kick()});
  const stop=k=>{const a=an.get(k);if(a){an.delete(k);a.r()}};
- const setMood=n=>{const m=MOODS[n]||MOODS.crepuscule;P={n,c:m.c.map(hex),k:m.k.map(hex),s:m.s};S.sx=m.x;S.star=m.s;kick()};
+ /* ordinateur sans aucune 3D : une image fixe du même ciel pour chaque ambiance */
+ let fe=null,fb='',fn='';
+ const flat=n=>{if(!fe||fn===n)return;const now=!fn||REDUCED,u=fb+'ciel-'+n+'.webp',i=new Image;fn=n;i.src=u;i.decode().catch(()=>{}).then(()=>{const f=()=>{if(fn!==n)return;const s=document.documentElement.style;s.setProperty('--skyi',`url(${u})`);s.setProperty('--skyt',MOODS[n].c[0])};if(now)return f();fe.animate([{opacity:1},{opacity:0,offset:.5},{opacity:1}],760);setTimeout(f,380)})};
+ const setMood=n=>{const m=MOODS[n]||MOODS.crepuscule;P={n,c:m.c.map(hex),k:m.k.map(hex),s:m.s};S.sx=m.x;S.star=m.s;flat(MOODS[n]?n:'crepuscule');kick()};
  let mix=null;const moodTo=(n,d=1300)=>{if(!P||REDUCED||frozen||!ok)return setMood(n);const m=MOODS[n],A=P;mix={A,B:{n,c:m.c.map(hex),k:m.k.map(hex),s:m.s},t:0,d};to('sx',m.x,d);to('star',m.s,d);kick()};
  const sh=(t,s)=>{const o=g.createShader(t);g.shaderSource(o,s);g.compileShader(o);if(!g.getShaderParameter(o,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(o));return o};
- function init(canvas,url){cv=canvas;setMood(moodNow());try{g=cv.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'high-performance',desynchronized:false});if(!g)throw Error('WebGL absent');SKY.soft=isSoft(g);if(SKY.soft)frozen=true;build()}catch(e){console.warn('ciel',e.message);cv.remove();ok=false;return}
+ function init(canvas,url){cv=canvas;setMood(moodNow());try{g=cv.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'high-performance',desynchronized:false});if(!g)throw Error('WebGL absent');SKY.soft=isSoft(g);if(SKY.soft)frozen=true;build()}catch(e){console.info('ciel fixe :',e.message);cv.remove();ok=false;fe=document.getElementById('skyf');fb=url.replace(/[^/]*$/,'');document.documentElement.classList.add('nogl');return}
   cv.addEventListener('webglcontextlost',e=>{e.preventDefault();ok=false});cv.addEventListener('webglcontextrestored',()=>{try{build();load(url)}catch{}});
   let rz;addEventListener('resize',()=>{cancelAnimationFrame(rz);rz=requestAnimationFrame(size)});document.addEventListener('visibilitychange',()=>{last=0;kick()});size();load(url);kick()}
  function build(){const p=g.createProgram();g.attachShader(p,sh(g.VERTEX_SHADER,VS));g.attachShader(p,sh(g.FRAGMENT_SHADER,FS));g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error(g.getProgramInfoLog(p));g.useProgram(p);
@@ -3187,7 +3192,7 @@ void main(){vec2 p=(gl_FragCoord.xy-.5*R)/R.y;float hz=-.17-cam,e=p.y-hz;vec3 c=
  return{init,S,col,to,stop,moodTo,setMood,MOODS,hex,kick,get mood(){return(mix?.B||P)?.n},get ok(){return ok},moodNow,
   freeze(v){frozen=v;last=0;kick()},once(){last=0;kick()},get frozen(){return frozen},
   /* la page affichée est à cette altitude ; retour au calme après une ouverture */
-  go(alt,veil,d=1100){S.alt=alt;to('cam',alt,d);to('veil',veil,d*.7)},calm(){stop('sp');S.sp=.02;to('dim',0,600);to('fi',0,450);stop('ci');S.ci=0;to('cam',S.alt,900)},
+  go(alt,veil,d=1100){S.alt=alt;if(fe){const s=document.documentElement.style;s.setProperty('--alt',alt);s.setProperty('--veil',veil)}to('cam',alt,d);to('veil',veil,d*.7)},calm(){stop('sp');S.sp=.02;to('dim',0,600);to('fi',0,450);stop('ci');S.ci=0;to('cam',S.alt,900)},
   scroll(y){const v=Math.min(.12,y*.00009);if(v!==S.sc){S.sc=v;if(!frozen)kick()}},still(ms){step(ms)},paint(){size();draw()},quality(q){Q=q;size()},
   /* éclair de lumière dans les nuages */
   flash(c,i=2.4,x=0,y=0,d=900,w=5){col.fc=typeof c==='string'?hex(c):c;S.fx=x;S.fy=y;S.fw=w;an.delete('fi');S.fi=i;return to('fi',0,d,'out')},
@@ -3294,7 +3299,7 @@ void main(){vec2 p=(gl_FragCoord.xy-C)/U;float r=length(p),a=atan(p.y,p.x);vec3 
   // petit texte : tracé à grande échelle, les polices de moins d'un pixel ne sont pas fiables
   z.save();z.scale(1/1000,-1/1000);z.font='800 54px "M PLUS 1",system-ui,sans-serif';z.textAlign='center';z.textBaseline='middle';z.fillText('6 cartes',0,578);z.restore();
   const A=x.getImageData(0,0,N,N),B=y.getImageData(0,0,N,N).data,C=z.getImageData(0,0,N,N).data,P=A.data;for(let i=0;i<P.length;i+=4){P[i+1]=C[i];P[i+2]=B[i];P[i+3]=255}return A}
- function init(){try{cv=document.createElement('canvas');cv.id='stage';cv.setAttribute('aria-hidden','true');g=cv.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:true,depth:true,stencil:false,powerPreference:'high-performance'});if(!g)throw Error('WebGL absent');STAGE.soft=isSoft(g);build();cv.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;ok=false});cv.addEventListener('webglcontextrestored',()=>{try{build();lost=false;if(SKY.img)atlas(SKY.img);kick()}catch{}})}catch(e){console.warn('scène',e.message);ok=false}}
+ function init(){try{cv=document.createElement('canvas');cv.id='stage';cv.setAttribute('aria-hidden','true');g=cv.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:true,depth:true,stencil:false,powerPreference:'high-performance'});if(!g)throw Error('WebGL absent');STAGE.soft=isSoft(g);build();cv.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;ok=false});cv.addEventListener('webglcontextrestored',()=>{try{build();lost=false;if(SKY.img)atlas(SKY.img);kick()}catch{}})}catch(e){console.info('sachets à plat :',e.message);ok=false}}
  function build(){Pk=prog(VP,FP);Cd=prog(VC,FC);Fx=prog(VF,FF);Pt=prog(VS,FS);[bufB,nB]=grid(26,40,0,1);[bufS,nS]=grid(72,5,.86,1);[bufQ]=grid(1,1,0,1);bA=g.createBuffer();bB=g.createBuffer();texK=tex(mask(),{flip:1});texA=null;texB=null;ok=true}
  function atlas(im){if(ok)texA=tex(im,{rep:1});kick()}
  function back(svg){return new Promise(r=>{const i=new Image;i.onload=()=>{try{const c=document.createElement('canvas');c.width=512;c.height=1024;c.getContext('2d').drawImage(i,0,0,512,1024);if(ok)texB=tex(c,{flip:1})}catch(e){console.warn(e)}r()};i.onerror=()=>r();i.src='data:image/svg+xml,'+encodeURIComponent(svg)})}
@@ -3728,7 +3733,7 @@ function perf(){if(LS.get('lite',null)!==null||SKY.soft)return;let n=0,t0=0,k=0;
 /* le décor démarre pendant l'écran de chargement : le ciel d'abord, la scène 3D ensuite */
 const ASSET='https://guittetstephen49-web.github.io/Kaelo/deco/';
 function startSky(){SKY.S.cam=1.15;SKY.init($('#sky'),ASSET+'ciel.webp');SK=null;SKY.setMood(SKINS[skin()]);SKY.ready=im=>{STAGE.atlas(im);snaps()};
- const go_=()=>{STAGE.init();if(SKY.img){STAGE.atlas(SKY.img);snaps()}STAGE.back(BACKSVG);if(ready&&page==='home')HERO.mount(true)};Promise.race([document.fonts.load('800 54px MPlus','6 cartes').catch(()=>{}),wait(1800)]).then(()=>setTimeout(go_,30))}
+ const go_=()=>{STAGE.init();if(!STAGE.ok||STAGE.soft){snp=9;for(let i=0;i<4;i++)document.documentElement.style.setProperty('--pk'+i,`url(${ASSET}sachet-${i}.webp)`)}if(SKY.img){STAGE.atlas(SKY.img);snaps()}STAGE.back(BACKSVG);if(ready&&page==='home')HERO.mount(true)};Promise.race([document.fonts.load('800 54px MPlus','6 cartes').catch(()=>{}),wait(1800)]).then(()=>setTimeout(go_,30))}
 /* photos des quatre sachets, pour la boutique et la réserve */
 let snp=0,snT;function snaps(){clearTimeout(snT);if(snp>3||!STAGE.ok||!SKY.img)return;if(opening||document.hidden)return snT=setTimeout(snaps,1500);const u=STAGE.snap(snp,280);if(u)document.documentElement.style.setProperty('--pk'+snp,`url(${u})`);snp++;snT=setTimeout(snaps,$('#boot').classList.contains('out')?400:30)}
 const logoH=c=>`<span class="logo ${c||''}">${LOGOSVG}</span>`;
