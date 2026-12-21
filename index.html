@@ -192,6 +192,7 @@ select{appearance:none;background:rgba(255,255,255,.05) url("data:image/svg+xml,
 .card.on .art .ini,.card.on .art img{transform:translate(calc(var(--ry)*.09cqw),calc(var(--rx)*-.09cqw)) scale(1.05)}
 .card.on .meta{transform:translate3d(calc(var(--ry)*.13cqw),calc(var(--rx)*-.13cqw),18px) scale(.96)}.card.on .gem,.card.on .qty{transform:translate3d(calc(var(--ry)*.17cqw),calc(var(--rx)*-.17cqw),36px)}
 .aura{position:absolute;inset:-9%;border-radius:14%;background:radial-gradient(closest-side,color-mix(in srgb,var(--rc) 75%,transparent),transparent);opacity:.5;z-index:-1;animation:aur 2.6s ease-in-out infinite alternate}@keyframes aur{to{opacity:.95;transform:scale(1.09)}}
+.card.off .art:has(img.ok) .ini,.card.off .art:has(img.ok)::before{display:none}
 .card.card.off{--rc:#4a4f6e;--bd:#34374d}.card.off .cf::after{display:none}.card.off .art img.ok{opacity:.3}.card.off .ini{color:rgba(255,255,255,.2);text-shadow:none}.card.off .meta{color:#a9aecb}.card.off .meta em{color:#888dad}
 @media(hover:hover){.card.card.off:hover{--rc:#6a7098;--bd:#50557a}}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:11px}@media(min-width:620px){.grid{grid-template-columns:repeat(auto-fill,minmax(146px,1fr));gap:16px}}
