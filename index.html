@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07070f">
+<title>Kaelo</title>
+<meta name="description" content="Jeu de cartes à collectionner : ouvre des boosters, complète tes animés, vends et échange.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M52 2 78 34 60 98 34 72Z' fill='%237c5cff'/%3E%3Cpath d='M52 2 78 34 54 44Z' fill='%236fe6f7'/%3E%3Cpath d='M26 22 38 40 24 78 8 50Z' fill='%23ff4fd8'/%3E%3C/svg%3E">
+<script>
+/* =====================================================================
+   RÉGLAGES DU JEU : tout ce que tu peux modifier est ici.
+   Après un changement de CONFIG ou de cartes, connecte-toi une fois avec
+   ton compte admin : le jeu publie les nouveaux prix dans la base.
+   ===================================================================== */
+const GAME_NAME = "Kaelo";
+
+// Colle ici la firebaseConfig de ton projet (console Firebase > Paramètres > Tes applications).
+// Il faut la ligne databaseURL (Realtime Database). null = mode démo local.
+const FIREBASE_CONFIG = null;
+/* Exemple :
+const FIREBASE_CONFIG = {
+  apiKey: "...", authDomain: "...", databaseURL: "https://....firebasedatabase.app",
+  projectId: "...", appId: "..."
+};*/
+
+const CONFIG = {
+  // Mythique, Légendaire, Épique, Rare, Peu commun, Commun
+  TAUX:  [1.75, 4, 9, 18, 27, 40.25],
+  PRIX_REF: [5000, 1200, 300, 80, 25, 10],
+  CARTES_PAR_BOOSTER: 6,          // fixé à 6 dans les règles Firebase
+  BOOSTER_MINUTES: 15,
+  BOOSTER_STOCK_MAX: 15,
+  BOOSTER_PRIX: 650,
+  RECYCLE_RATIO: 1/3,
+  VENTE_MIN: 0.5, VENTE_MAX: 3, COMMISSION: 0.05,
+  BOUTIQUE_MULT: 2, BOUTIQUE_RARETES: [1, 2, 2, 3, 3, 4], // la 1re carte devient Mythique 1 jour sur 4
+  DEPART_PIECES: 500, DEPART_BOOSTERS: 5, // maximum accepté par les règles : 500 et 5
+};
+</script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* ============ DESIGN TOKENS : change le look ici ============ */
+:root{
+  --bg:#07070f; --bg2:#0d0b1e; --panel:rgba(255,255,255,.055); --panel2:rgba(255,255,255,.09); --solid:#14122a;
+  --line:rgba(255,255,255,.1); --line2:rgba(255,255,255,.2);
+  --tx:#eeeef8; --tx2:#a3a9c9; --tx3:#8288ab;
+  --a1:#7c5cff; --a2:#22d3ee; --a3:#ff4fd8; --grad:linear-gradient(100deg,var(--a1),var(--a2) 55%,var(--a3));
+  --gold:#ffc857; --gold2:#ff9d2e; --goldg:linear-gradient(180deg,#ffe9a8,#ffc857 45%,#e08a1c);
+  --ok:#34d67f; --bad:#ff6b81;
+  --r0:#ff3b5c; --r1:#ff9a2e; --r2:#a668ff; --r3:#3aa0ff; --r4:#34d67f; --r5:#c9d1e3;
+  --rad:18px; --rad2:12px; --sh:0 18px 50px -18px rgba(0,0,0,.8);
+  --fd:'Chakra Petch','Rajdhani',system-ui,sans-serif; --fb:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --t1:.15s; --t2:.25s; --t3:.5s; --out:cubic-bezier(.2,.8,.2,1); --spring:cubic-bezier(.3,1.5,.5,1);
+  --blur:blur(16px); --nav:74px; --top:62px;
+}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html{color-scheme:dark;background:var(--bg)}
+body{font:15px/1.5 var(--fb);color:var(--tx);background:linear-gradient(180deg,var(--bg),var(--bg2));min-height:100dvh;overflow-x:hidden;overscroll-behavior-y:none;user-select:none;-webkit-user-select:none}input,code{user-select:text;-webkit-user-select:text}
+button,input,select{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer;touch-action:manipulation}
+h1,h2,h3,.fd{font-family:var(--fd);line-height:1.15;font-weight:700;text-wrap:balance}
+h1{font-size:clamp(26px,5vw,36px)}h2{font-size:21px}h3{font-size:16.5px}
+.num{font-variant-numeric:tabular-nums}.mut{color:var(--tx2)}.sm{font-size:13px}.row{display:flex;align-items:center;gap:10px}.wrap{flex-wrap:wrap}.sp{justify-content:space-between}.grow{flex:1;min-width:0}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hide{display:none!important}
+:focus-visible{outline:2px solid var(--a2);outline-offset:3px}
+svg.i{width:1.35em;height:1.35em;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ---- fond ---- */
+#bg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+#bg i{position:absolute;width:90vmax;height:90vmax;border-radius:50%;opacity:.5}
+#bg i:nth-child(1){left:-35vmax;top:-45vmax;background:radial-gradient(closest-side,rgba(124,92,255,.42),transparent);animation:dr1 38s ease-in-out infinite alternate}
+#bg i:nth-child(2){right:-45vmax;top:5vmax;background:radial-gradient(closest-side,rgba(34,211,238,.2),transparent);animation:dr2 46s ease-in-out infinite alternate}
+#bg i:nth-child(3){left:0;bottom:-60vmax;background:radial-gradient(closest-side,rgba(255,79,216,.22),transparent);animation:dr1 54s ease-in-out infinite alternate-reverse}
+#halo{position:absolute;inset:0;background:radial-gradient(70vmax 50vmax at 50% 0,var(--hc,transparent),transparent);opacity:0;transition:opacity .6s}
+#halo.on{opacity:.32}#stars{position:absolute;inset:-20px;width:calc(100% + 40px);height:calc(100% + 40px)}
+@keyframes dr1{to{transform:translate3d(14vmax,9vmax,0)}}@keyframes dr2{to{transform:translate3d(-13vmax,12vmax,0) scale(1.15)}}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:90}
+
+/* ---- logo ---- */
+.logo{font:700 1em/1 var(--fd);letter-spacing:.13em;text-transform:uppercase;display:inline-flex;align-items:center;gap:.28em;position:relative;white-space:nowrap}
+.logo b{background:linear-gradient(105deg,#fff 5%,#b9a8ff 32%,#6fe6f7 62%,#ff9ce8 95%);background-size:100%;-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:.05em}
+.logo svg{width:.95em;height:.95em;flex:none;filter:drop-shadow(0 0 .25em rgba(124,92,255,.8))}
+.logo.big{font-size:clamp(46px,13vw,84px)}
+.logo.big b{background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.95) 50%,transparent 58%) -150% 0/250% 100% no-repeat,linear-gradient(105deg,#fff 5%,#b9a8ff 32%,#6fe6f7 62%,#ff9ce8 95%);-webkit-background-clip:text;background-clip:text;animation:sweep 6s ease-in-out infinite}
+@keyframes sweep{0%,60%{background-position:180% 0,0 0}100%{background-position:-120% 0,0 0}}
+
+/* ---- chargement & connexion ---- */
+#boot,#auth{position:fixed;inset:0;display:grid;place-items:center;z-index:60;padding:20px;overflow:auto}
+#boot{align-content:center;gap:28px;background:linear-gradient(180deg,var(--bg),var(--bg2));transition:opacity .4s,visibility .4s;z-index:80}
+#boot.out{opacity:0;visibility:hidden}#boot .logo{animation:pop .8s var(--spring) both}
+.bar{height:8px;border-radius:9px;background:rgba(255,255,255,.09);overflow:hidden;position:relative}
+.bar i{display:block;height:100%;width:100%;border-radius:9px;background:var(--bc,var(--grad));transform-origin:0 50%;transform:scaleX(var(--p,0));transition:transform .8s var(--out)}
+#boot .bar{width:min(260px,70vw)}
+@keyframes pop{from{opacity:0;transform:scale(.8)}}@keyframes up{from{opacity:0;transform:translateY(14px)}}@keyframes fade{from{opacity:0}}
+.glass{background:var(--panel);border:1px solid var(--line);border-radius:var(--rad);box-shadow:var(--sh)}
+#auth .box{width:min(400px,100%);padding:26px 24px;background:rgba(18,16,38,.78);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);position:relative;z-index:2;animation:up .5s var(--out) both}
+#auth .in{display:grid;justify-items:center;gap:22px;position:relative;z-index:2;width:100%}
+#floats{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#floats div{position:absolute;width:clamp(110px,17vw,190px);transition:transform .5s var(--out);transform:translate3d(calc(var(--px,0)*var(--d)*1px),calc(var(--py,0)*var(--d)*1px),0)}
+#floats .card{animation:flo 7s ease-in-out infinite alternate;pointer-events:none}
+#floats div:nth-child(2n) .card{animation-duration:9s;animation-direction:alternate-reverse}
+@keyframes flo{from{translate:0 -10px;rotate:var(--rot)}to{translate:0 14px;rotate:calc(var(--rot) + 4deg)}}
+@media(max-width:760px){#floats div{opacity:.3}}
+.field{position:relative;display:block;margin-top:14px}.field span{display:block;font-size:13px;color:var(--tx2);margin-bottom:5px}
+.inp,select{width:100%;height:46px;border-radius:var(--rad2);border:1px solid var(--line);background:rgba(255,255,255,.05);padding:0 14px;font-size:16px;outline:0;transition:border-color var(--t2),box-shadow var(--t2)}
+.inp:focus,select:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(34,211,238,.18),0 8px 24px -12px var(--a2)}
+select{appearance:none;background:rgba(255,255,255,.05) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23a3a9c9' stroke-width='2'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 14px center;padding-right:34px}option{background:#17152d}
+.err{color:var(--bad);font-size:14px;min-height:21px;margin-top:10px}.shake{animation:shk .4s}
+@keyframes shk{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+
+/* ---- boutons ---- */
+.btn{--c:255,255,255;position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:var(--rad2);font-weight:600;background:var(--panel2);border:1px solid var(--line);transition:transform var(--t1),box-shadow var(--t2),background var(--t2),opacity var(--t2);white-space:nowrap}
+.btn:active{transform:scale(.955)}@media(hover:hover){.btn:hover{background:rgba(255,255,255,.14)}}
+.btn.grow{flex:1 0 auto}
+.btn.pri{border:0;color:#fff;background:linear-gradient(100deg,#6d4bff,#5a55f5 45%,#a93fd4);box-shadow:0 10px 30px -10px rgba(124,92,255,.9),inset 0 1px rgba(255,255,255,.3)}
+.btn.pri::before{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.35) 50%,transparent 60%);transform:translateX(-100%);animation:shine 4.5s infinite}
+@keyframes shine{70%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+@media(hover:hover){.btn.pri:hover{box-shadow:0 14px 40px -8px rgba(124,92,255,1),inset 0 1px rgba(255,255,255,.4)}}
+.btn.gold{border:0;background:var(--goldg);color:#3a2200;box-shadow:0 10px 26px -12px var(--gold)}
+.btn.bad{color:#ffb3bf;border-color:rgba(255,107,129,.35)}.btn.lg{min-height:54px;font-size:17px;padding:0 28px;font-family:var(--fd)}.btn.s{min-height:38px;padding:0 13px;font-size:14px}.btn.full{width:100%}
+.btn:disabled,.btn.load{opacity:.45;pointer-events:none}.btn.load{opacity:.75}.btn.load::after{content:"";width:15px;height:15px;border:2px solid;border-right-color:transparent;border-radius:50%;animation:rot .7s linear infinite}
+.btn.pulse{animation:pul 1.6s ease-in-out infinite}@keyframes pul{50%{transform:scale(1.045)}}@keyframes rot{to{transform:rotate(1turn)}}
+.rip{position:absolute;border-radius:50%;background:rgba(255,255,255,.35);width:20px;height:20px;margin:-10px;animation:rip .5s ease-out forwards;pointer-events:none}@keyframes rip{to{transform:scale(16);opacity:0}}
+.link{color:var(--a2);font-weight:500;padding:10px 4px}
+.sw{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}.sw input{position:absolute;opacity:0}.sw i{width:44px;height:26px;border-radius:20px;background:rgba(255,255,255,.14);position:relative;transition:background var(--t2);flex:none}.sw i::after{content:"";position:absolute;width:20px;height:20px;border-radius:50%;background:#fff;left:3px;top:3px;transition:transform var(--t2) var(--spring)}.sw input:checked+i{background:var(--a1)}.sw input:checked+i::after{transform:translateX(18px)}.sw input:focus-visible+i{outline:2px solid var(--a2);outline-offset:3px}
+
+/* ---- structure ---- */
+#top{position:fixed;top:0;left:0;right:0;height:calc(var(--top) + env(safe-area-inset-top));padding:env(safe-area-inset-top) 14px 0;display:flex;align-items:center;gap:8px;z-index:30;background:rgba(9,8,20,.82);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border-bottom:1px solid var(--line)}
+#top .logo{font-size:21px;margin-right:auto}
+.pill{display:flex;align-items:center;gap:7px;height:38px;padding:0 12px;border-radius:20px;background:var(--panel2);border:1px solid var(--line);font-weight:600;font-size:14.5px;position:relative}
+.coin{width:1.2em;height:1.2em;flex:none;display:inline-block;vertical-align:-.22em}
+.pill.bump .coin{animation:cflip .6s}@keyframes cflip{to{transform:rotateY(2turn)}}
+.plus{position:absolute;right:10px;top:100%;font-weight:700;color:var(--gold);animation:plus 1.4s var(--out) forwards;pointer-events:none;text-shadow:0 2px 8px #000}.plus.neg{color:var(--bad)}@keyframes plus{0%{opacity:0;transform:translateY(-8px)}20%{opacity:1}100%{opacity:0;transform:translateY(22px)}}
+.ava{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font:700 16px var(--fd);background:linear-gradient(140deg,#5a3df0,#b03fc9);border:1px solid var(--line2);flex:none}
+#nav{position:fixed;z-index:30;left:0;right:0;bottom:0;height:calc(var(--nav) + env(safe-area-inset-bottom));padding:6px 6px env(safe-area-inset-bottom);display:grid;grid-template-columns:repeat(5,1fr);background:rgba(9,8,20,.88);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border-top:1px solid var(--line)}
+#nav button{display:grid;justify-items:center;align-content:center;gap:3px;font-size:12px;font-weight:500;color:var(--tx2);position:relative;z-index:1;transition:color var(--t2)}
+#nav button svg{width:24px;height:24px;transition:transform var(--t3) var(--spring)}#nav button.on{color:#fff}#nav button.on svg{transform:translateY(-2px) scale(1.12)}
+#nav .ind{position:absolute;top:6px;left:6px;width:calc((100% - 12px)/5);height:calc(var(--nav) - 12px);border-radius:16px;background:linear-gradient(140deg,rgba(124,92,255,.5),rgba(34,211,238,.18));border:1px solid rgba(150,130,255,.4);transition:transform .45s var(--spring);transform:translateX(calc(var(--n,0)*100%))}
+.dot{position:absolute;top:5px;left:calc(50% + 9px);min-width:9px;height:9px;border-radius:9px;background:var(--a3);box-shadow:0 0 9px var(--a3)}
+#page{padding:calc(var(--top) + 22px + env(safe-area-inset-top)) 16px calc(var(--nav) + 28px + env(safe-area-inset-bottom));max-width:1180px;margin:0 auto;min-height:100dvh}
+#page.in{animation:pgin .28s var(--out)}@keyframes pgin{from{opacity:0;transform:translateY(12px)}}
+@media(min-width:900px){:root{--top:66px}#nav{top:var(--top);right:auto;width:92px;height:auto;bottom:0;grid-template-columns:1fr;grid-auto-rows:84px;align-content:start;padding:14px 8px;border-top:0;border-right:1px solid var(--line)}#nav .ind{top:14px;left:8px;width:76px;height:84px;transform:translateY(calc(var(--n,0)*100%))}#page{padding-left:122px;padding-right:30px;padding-bottom:50px;max-width:1300px}#top{padding:0 24px;gap:12px}#top .logo{font-size:26px}.pill{height:42px;font-size:15.5px}}
+@media(max-width:400px){#top{padding-inline:10px;gap:6px}#top .logo b{display:none}.pill{padding:0 9px}}
+.panel{padding:18px}.panel+.panel{margin-top:14px}.hd{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+.st{animation:up .45s var(--out) both;animation-delay:calc(var(--i,0)*35ms)}
+.seg{display:flex;position:relative;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:16px;isolation:isolate}
+.seg button{flex:1;min-height:40px;padding:0 8px;font-weight:600;font-size:14px;color:var(--tx2);transition:color var(--t2);position:relative}.seg button.on{color:#fff}
+.seg>i{position:absolute;z-index:-1;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/var(--k));border-radius:10px;background:linear-gradient(120deg,rgba(124,92,255,.75),rgba(90,85,245,.5));transition:transform .4s var(--spring);transform:translateX(calc(var(--n)*100%))}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0}.chips::-webkit-scrollbar{display:none}
+.chip{--c:var(--a1);flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--panel);font-size:14px;font-weight:500;color:var(--tx2);display:flex;align-items:center;gap:7px;transition:.25s}
+.chip.on{color:#fff;border-color:var(--c);background:color-mix(in srgb,var(--c) 26%,transparent);box-shadow:0 0 18px -6px var(--c)}
+.shard{width:9px;height:12px;background:var(--rc);clip-path:polygon(50% 0,100% 36%,64% 100%,0 62%);display:inline-block;flex:none}
+.empty{text-align:center;padding:46px 20px;color:var(--tx2);display:grid;justify-items:center;gap:12px}.empty svg{width:110px;height:90px;opacity:.9}.empty h3{color:var(--tx)}
+
+/* ---- CARTE ---- */
+.r0{--rc:var(--r0);--shd:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 12'%3E%3Cpath d='M5 0 9.500 4.300 6.300 12 .500 7.500Z' fill='%23ff3b5c'/%3E%3C/svg%3E")}.r1{--rc:var(--r1);--shd:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 12'%3E%3Cpath d='M5 0 9.500 4.300 6.300 12 .500 7.500Z' fill='%23ff9a2e'/%3E%3C/svg%3E")}.r2{--rc:var(--r2);--shd:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 12'%3E%3Cpath d='M5 0 9.500 4.300 6.300 12 .500 7.500Z' fill='%23a668ff'/%3E%3C/svg%3E")}.r3{--rc:var(--r3);--shd:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 12'%3E%3Cpath d='M5 0 9.500 4.300 6.300 12 .500 7.500Z' fill='%233aa0ff'/%3E%3C/svg%3E")}.r4{--rc:var(--r4);--shd:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 12'%3E%3Cpath d='M5 0 9.500 4.300 6.300 12 .500 7.500Z' fill='%2334d67f'/%3E%3C/svg%3E")}.r5{--rc:var(--r5);--shd:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 12'%3E%3Cpath d='M5 0 9.500 4.300 6.300 12 .500 7.500Z' fill='%23c9d1e3'/%3E%3C/svg%3E")}
+.card{display:block;width:100%;aspect-ratio:5/7;position:relative;container-type:inline-size;text-align:left;--rx:0;--ry:0;--mx:50;--my:50;user-select:none;-webkit-user-select:none}
+.ci{position:absolute;inset:0;border-radius:6.2cqw;box-shadow:0 3px 9px rgba(0,0,0,.55)}
+.card.on{perspective:800px}.card.on .ci{transform:rotateX(calc(var(--rx)*1deg)) rotateY(calc(var(--ry)*1deg)) scale(var(--sc,1));transform-style:preserve-3d;box-shadow:calc(var(--ry)*-.09cqw) calc(2.6cqw + var(--rx)*.09cqw) 7cqw -2.6cqw rgba(0,0,0,.85)}
+.cf{position:absolute;inset:0;border-radius:inherit;overflow:hidden;background:var(--bd);isolation:isolate}
+.r5{--bd:linear-gradient(145deg,#e8ecf7,#8890a8 40%,#cfd6e8 62%,#6c738c)}
+.r4{--bd:linear-gradient(145deg,#9af0c0,#1f9458 42%,#5fe39c 64%,#126b3d)}
+.r3{--bd:linear-gradient(145deg,#a8d8ff,#1f6fd6 42%,#6ec0ff 64%,#134a9c)}
+.r2{--bd:linear-gradient(145deg,#e2c4ff,#7a35e0 42%,#c08aff 64%,#4c1a9e)}
+.r1{--bd:linear-gradient(145deg,#fff0c0,#f0901c 34%,#ffe08a 52%,#c65f0a 74%,#ffd071)}
+.r0{--bd:conic-gradient(from 40deg,#ff3b5c,#ffb03a,#fff08a,#58f0b4,#45b6ff,#b06bff,#ff4fd8,#ff3b5c)}
+.art{position:absolute;inset:3.4cqw;border-radius:3.6cqw;overflow:hidden;background:radial-gradient(120% 80% at 50% 18%,color-mix(in srgb,var(--rc) 62%,#120f26),#120f26 78%)}
+.art::before{content:"";position:absolute;inset:0;background:var(--pat);opacity:.34;background-size:26cqw}
+.art .ini{position:absolute;inset:0 0 22% 0;display:grid;place-items:center;font:700 40cqw/1 var(--fd);letter-spacing:-.05em;color:rgba(255,255,255,.93);text-shadow:0 1.2cqw 0 rgba(0,0,0,.35)}
+.art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 12%;opacity:0;transition:opacity .6s}.art img.ok{opacity:1}
+.art.wait::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.16) 50%,transparent 65%);animation:shim 1.5s infinite}@keyframes shim{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.scr{position:absolute;inset:48% 3.4cqw 3.4cqw;border-radius:0 0 3.6cqw 3.6cqw;background:linear-gradient(180deg,transparent,rgba(8,6,20,.72) 48%,rgba(8,6,20,.95))}
+.meta{position:absolute;left:7.5cqw;right:7.5cqw;bottom:6.6cqw;color:#fff}
+.meta b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font:700 9.8cqw/1.06 var(--fd);text-shadow:0 1px 1px #000}
+.meta em{font-style:normal;display:flex;justify-content:space-between;gap:3cqw;font-size:max(5.6cqw,9px);line-height:1.35;color:#d4d6ea;margin-top:1.4cqw}
+.gem{position:absolute;top:6.6cqw;left:6.6cqw;display:flex;gap:.9cqw;padding:1.7cqw 2.3cqw;border-radius:9cqw;background:rgba(8,6,20,.74)}.gem i{height:5.6cqw;width:calc(var(--n)*4.9cqw);background:var(--shd) 0 0/4.9cqw 100% repeat-x}
+.qty{position:absolute;top:5.6cqw;right:5.6cqw;min-width:15cqw;text-align:center;padding:0 2.6cqw;border-radius:9cqw;background:rgba(8,6,20,.82);font:700 max(8.4cqw,11px)/1.6 var(--fd);color:#fff}
+.holo,.glare,.spin{position:absolute;inset:0;border-radius:inherit;pointer-events:none;display:none}
+.r0 .cf::after,.r1 .cf::after,.r2 .cf::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:.36;background:linear-gradient(118deg,transparent 22%,color-mix(in srgb,var(--rc) 65%,#fff) 34%,transparent 44%,transparent 58%,rgba(255,255,255,.55) 66%,transparent 76%)}
+.r2 .cf::after{opacity:.24}.r0 .cf::after{background:linear-gradient(118deg,transparent 14%,#ff7ad9 26%,#7ce8ff 34%,transparent 46%,transparent 56%,#ffe27a 66%,#8affc1 74%,transparent 86%);opacity:.36}
+.card.on .ci{will-change:transform}.card.on .glare,.card.on .holo{display:block}.card.on .cf::after{opacity:0}
+.glare{background:radial-gradient(circle at calc(var(--mx)*1%) calc(var(--my)*1%),rgba(255,255,255,var(--gl,.3)),transparent 52%);mix-blend-mode:overlay;z-index:4}
+.r5{--gl:.35}.r4{--gl:.6}.r3,.r2,.r1,.r0{--gl:.8}
+.holo{z-index:3;mix-blend-mode:color-dodge;background-position:calc(var(--mx)*1%) calc(var(--my)*1%)}
+.r5 .holo,.r4 .holo{display:none!important}
+.r3 .holo{background-image:linear-gradient(115deg,transparent 30%,rgba(120,200,255,.55) 45%,rgba(255,255,255,.55) 50%,rgba(120,200,255,.55) 55%,transparent 70%);background-size:260% 260%;opacity:.75}
+.r2 .holo{background-image:var(--glit),linear-gradient(115deg,transparent 18%,#8a3dff 34%,#ff6ee7 46%,#5ad0ff 58%,transparent 78%);background-size:46cqw,240% 240%;opacity:.62}
+.r1 .holo{background-image:var(--glit),repeating-linear-gradient(112deg,#7a4a00 0,#ffcf5a 7%,#fff3c4 10%,#c87a10 14%,#7a4a00 20%);background-size:40cqw,300% 300%;opacity:.5}
+.r0 .holo{background-image:var(--glit),repeating-linear-gradient(110deg,#ff3b5c 0,#ffd23a 7%,#4affa0 14%,#3ac8ff 21%,#b65cff 28%,#ff4fd8 35%);background-size:44cqw,300% 300%;opacity:.5}
+.card.on .spin{display:block;inset:-40%;border-radius:0;background:var(--bd);animation:rot 5s linear infinite;z-index:-1}.r1 .spin{animation-duration:9s!important}.r2 .spin,.r3 .spin,.r4 .spin,.r5 .spin{display:none!important}
+.card.on .art .ini,.card.on .art img{transform:translate(calc(var(--ry)*.09cqw),calc(var(--rx)*-.09cqw)) scale(1.05)}
+.card.on .meta{transform:translate3d(calc(var(--ry)*.13cqw),calc(var(--rx)*-.13cqw),18px) scale(.96)}.card.on .gem,.card.on .qty{transform:translate3d(calc(var(--ry)*.17cqw),calc(var(--rx)*-.17cqw),36px)}
+.aura{position:absolute;inset:-9%;border-radius:14%;background:radial-gradient(closest-side,color-mix(in srgb,var(--rc) 75%,transparent),transparent);opacity:.5;z-index:-1;animation:aur 2.6s ease-in-out infinite alternate}@keyframes aur{to{opacity:.95;transform:scale(1.09)}}
+.card.card.off{--rc:#4a4f6e;--bd:#34374d}.card.off .cf::after{display:none}.card.off .ini{color:rgba(255,255,255,.2);text-shadow:none}.card.off .meta{color:#a9aecb}.card.off .meta em{color:#888dad}
+@media(hover:hover){.card.card.off:hover{--rc:#6a7098;--bd:#50557a}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:11px}@media(min-width:620px){.grid{grid-template-columns:repeat(auto-fill,minmax(146px,1fr));gap:16px}}
+/* dos */
+.back{position:absolute;inset:0;border-radius:6.2cqw;overflow:hidden;background:linear-gradient(150deg,#5d47d8,#1c1644 34%,#120e2e 62%,#3b2a9a);box-shadow:0 3cqw 8cqw -3cqw #000}
+.back svg{position:absolute;inset:0;width:100%;height:100%}
+
+/* ---- accueil ---- */
+.home{display:grid;gap:18px}@media(min-width:980px){.home{grid-template-columns:1.15fr 1fr;align-items:start}}
+.stage{display:grid;justify-items:center;gap:16px;padding:12px 0;position:relative;text-align:center}
+.pack{position:relative;width:min(210px,52vw);aspect-ratio:5/8.1;cursor:pointer;filter:drop-shadow(0 26px 30px rgba(0,0,0,.6));animation:hov 4.5s ease-in-out infinite alternate;container-type:inline-size}
+@keyframes hov{from{transform:translateY(-6px) rotate(-1.2deg)}to{transform:translateY(8px) rotate(1.2deg)}}
+.pk{position:absolute;inset:0;background:linear-gradient(90deg,rgba(255,255,255,.35),transparent 9%,transparent 40%,rgba(255,255,255,.2) 54%,transparent 68%,rgba(0,0,0,.4)),radial-gradient(90% 46% at 50% 47%,#8a6bff,transparent),linear-gradient(165deg,#2de0f2,#4b3bd8 34%,#2b1a80 60%,#e23fc0);clip-path:polygon(0 0,4% 1.6%,8% 0,12% 1.6%,16% 0,20% 1.6%,24% 0,28% 1.6%,32% 0,36% 1.6%,40% 0,44% 1.6%,48% 0,52% 1.6%,56% 0,60% 1.6%,64% 0,68% 1.6%,72% 0,76% 1.6%,80% 0,84% 1.6%,88% 0,92% 1.6%,96% 0,100% 1.6%,100% 98.4%,96% 100%,92% 98.4%,88% 100%,84% 98.4%,80% 100%,76% 98.4%,72% 100%,68% 98.4%,64% 100%,60% 98.4%,56% 100%,52% 98.4%,48% 100%,44% 98.4%,40% 100%,36% 98.4%,32% 100%,28% 98.4%,24% 100%,20% 98.4%,16% 100%,12% 98.4%,8% 100%,4% 98.4%,0 100%)}
+.pk::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.22) 0 1px,transparent 1px 4px) 0 0/100% 8.5% no-repeat,repeating-linear-gradient(90deg,rgba(255,255,255,.22) 0 1px,transparent 1px 4px) 0 100%/100% 8.5% no-repeat,linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.35)) 0 8.5%/100% 1px no-repeat,linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.35)) 0 91.5%/100% 1px no-repeat}
+.pk svg{position:absolute;left:14%;top:20%;width:72%}.pk .logo{position:absolute;left:0;right:0;bottom:17%;justify-content:center;font-size:20cqw;letter-spacing:.07em}.pk .logo b{background:#fff;-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 1cqw 1cqw rgba(0,0,0,.45))}
+.pk small{position:absolute;left:0;right:0;bottom:11%;text-align:center;font:600 6.6cqw var(--fd);color:#e8e4ff}
+.glowp{position:absolute;width:min(420px,96vw);aspect-ratio:1;top:20px;border-radius:50%;background:radial-gradient(closest-side,rgba(124,92,255,.5),rgba(34,211,238,.13) 55%,transparent);pointer-events:none}
+.pips{display:flex;gap:4px;width:min(320px,100%)}.pips i{flex:1;height:9px;border-radius:3px;background:rgba(255,255,255,.1);transform:skewX(-14deg);transition:.4s}.pips i.f{background:linear-gradient(180deg,#6fe6f7,#6d4bff);box-shadow:0 0 9px -1px rgba(90,150,255,.8)}
+.big{font:700 34px/1 var(--fd)}.rate{display:grid;grid-template-columns:auto 1fr auto;gap:8px 12px;align-items:center;font-size:14px}
+
+/* ---- quêtes, listes ---- */
+.q{display:grid;grid-template-columns:1fr auto;gap:10px 16px;align-items:center;padding:15px 16px;margin-bottom:10px;border-radius:var(--rad2);background:var(--panel);border:1px solid var(--line)}
+.q.done{border-color:rgba(255,200,87,.6);background:linear-gradient(100deg,rgba(255,200,87,.13),var(--panel))}.q.got{opacity:.55}
+.li{display:flex;align-items:center;gap:13px;padding:10px 12px;border-radius:var(--rad2);background:var(--panel);border:1px solid var(--line);margin-bottom:9px}.li .th{width:54px;flex:none}
+.offers{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(145px,1fr))}.offer{padding:10px;display:grid;gap:9px;align-content:start}
+.ani{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr))}
+.at{position:relative;overflow:hidden;padding:15px 16px;text-align:left;border-radius:var(--rad2);border:1px solid var(--line);background:var(--panel);transition:transform var(--t2),border-color var(--t2);display:grid;gap:9px}.at::before{content:"";position:absolute;inset:0;background:var(--pat);background-size:52px;opacity:.09;-webkit-mask:linear-gradient(270deg,#000,transparent 70%);mask:linear-gradient(270deg,#000,transparent 70%)}
+@media(hover:hover){.at:hover{transform:translateY(-3px);border-color:var(--line2)}}.at.full{border-color:var(--gold);background:linear-gradient(120deg,rgba(255,200,87,.2),var(--panel))}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600;background:var(--panel2)}.badge.g{background:var(--goldg);color:#3a2200}.badge.n{background:#ff4fd8;color:#2b0021}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px}.stats div{padding:14px;border-radius:var(--rad2);background:var(--panel);border:1px solid var(--line)}.stats b{display:block;font:700 25px/1.2 var(--fd)}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:9px;max-height:38dvh;overflow:auto;padding:4px}.pick>button{position:relative;border-radius:8px}.pick>button.sel{outline:3px solid var(--a2);outline-offset:1px}
+input[type=range]{width:100%;accent-color:var(--a1);height:34px}
+
+/* ---- modales, toasts ---- */
+.ov{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;overflow:auto;background:rgba(5,4,14,.8);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);animation:fade .2s}
+.ov.out{opacity:0;transition:opacity .2s}.md{width:min(460px,100%);padding:22px;background:var(--solid);border:1px solid var(--line2);border-radius:22px;box-shadow:var(--sh);animation:spr .45s var(--spring);position:relative}.md.w{width:min(760px,100%)}
+@keyframes spr{from{opacity:0;transform:translateY(26px) scale(.93)}}
+.x{position:absolute;right:12px;top:12px;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;z-index:5}
+.insp{display:grid;gap:22px;justify-items:center;width:min(820px,100%);position:relative;animation:spr .45s var(--spring)}.insp .hold{width:min(300px,70vw,46dvh);touch-action:none;position:relative}
+.insp .inf{width:min(360px,100%);display:grid;gap:12px}@media(min-width:760px){.insp{grid-template-columns:1fr 1fr;align-items:center}.insp .hold{width:min(350px,38vw,60dvh);justify-self:end}.insp .inf{justify-self:start}}
+#toasts{position:fixed;top:calc(var(--top) + 10px + env(safe-area-inset-top));left:0;right:0;z-index:95;display:grid;justify-items:center;gap:8px;pointer-events:none;padding:0 14px}
+.toast{display:flex;gap:10px;align-items:center;max-width:460px;padding:11px 17px;border-radius:15px;background:#1c1938;border:1px solid var(--line2);box-shadow:var(--sh);font-size:14.5px;font-weight:500;animation:tin .45s var(--spring)}.toast.out{opacity:0;transform:translateY(-16px);transition:.25s}.toast i{width:9px;height:9px;border-radius:50%;background:var(--tc,var(--a2));box-shadow:0 0 10px var(--tc,var(--a2));flex:none}@keyframes tin{from{opacity:0;transform:translateY(-30px)}}
+.fly{position:fixed;z-index:96;width:22px;height:22px;left:0;top:0;pointer-events:none}
+
+@media(min-width:900px){#toasts{top:13px}}
+/* ---- ouverture ---- */
+#open{position:fixed;inset:0;z-index:70;background:radial-gradient(circle at 50% 45%,#1d1546,#07060f 75%);display:grid;place-items:center;overflow:auto;animation:fade .25s;padding:18px}
+#open .pack{width:min(250px,60vw,42dvh);animation:none;touch-action:none;transition:transform .2s}
+#open .pw{display:grid;justify-items:center}#open .hint{color:#d5d3ee;text-align:center;margin-top:28px;font-weight:500}
+.half{position:absolute;inset:0}.half.t{clip-path:inset(0 0 88.5% 0)}.half.b{clip-path:inset(11.5% 0 0 0)}
+.slit{position:absolute;left:-4%;right:-4%;top:11%;height:5px;border-radius:9px;background:linear-gradient(90deg,transparent,#fff 20%,var(--gc,#9ff) 60%,#fff);box-shadow:0 0 26px 8px var(--gc,#9ff);transform:scaleX(var(--cut,0));transform-origin:0 50%}
+.torn .half.t{transition:transform .6s var(--out),opacity .6s;transform:translate(46%,-70%) rotate(38deg);opacity:0}.torn .half.b{transition:transform .5s .12s ease-in,opacity .4s .25s;transform:translateY(70%);opacity:0}
+.flash{position:fixed;inset:0;background:radial-gradient(circle,#fff,var(--gc,#9ff) 45%,transparent 78%);opacity:0;pointer-events:none;z-index:75}
+.table{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 14px;width:min(560px,100%,calc((100dvh - 230px)*.95))}
+.fc{position:relative;aspect-ratio:5/7;perspective:900px;container-type:inline-size;cursor:pointer;width:100%}
+.fl{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .55s var(--out)}.fc.rev .fl{transform:rotateY(180deg)}
+.fl>*{backface-visibility:hidden;-webkit-backface-visibility:hidden}.fl .card{position:absolute;inset:0;transform:rotateY(180deg)}
+.fc:not(.rev) .fl::before{content:"";position:absolute;inset:1%;border-radius:7%;box-shadow:0 0 26px 3px var(--gc);opacity:.4;animation:gl 1.1s infinite alternate}@keyframes gl{to{opacity:.95}}
+.fc .tag{position:absolute;left:50%;bottom:-15px;transform:translateX(-50%);z-index:3}
+.rays{position:fixed;left:50%;top:50%;width:170vmax;height:170vmax;margin:-85vmax;background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--rc) 55%,transparent) 0 7deg,transparent 7deg 20deg);-webkit-mask:radial-gradient(circle,#000,transparent 52%);mask:radial-gradient(circle,#000,transparent 52%);animation:rot 26s linear infinite,fade .5s;pointer-events:none}
+.cine{position:fixed;inset:0;z-index:76;display:grid;place-items:center;background:rgba(3,2,10,.93);animation:fade .35s;overflow:hidden}.cine .fc{width:min(300px,68vw,46dvh)}.cine h2{position:absolute;bottom:9%;left:0;right:0;text-align:center;font-size:clamp(28px,8vw,48px);animation:spr .6s .1s var(--spring) both;text-shadow:0 0 30px var(--rc)}
+.quake{animation:qk .45s}@keyframes qk{20%{transform:translate(-5px,3px)}40%{transform:translate(5px,-4px)}60%{transform:translate(-4px,-2px)}80%{transform:translate(3px,3px)}}
+.demo{background:rgba(255,200,87,.12);border:1px solid rgba(255,200,87,.4);color:#ffe3a6;border-radius:var(--rad2);padding:11px 15px;font-size:14px;margin-bottom:16px}
+
+/* ---- version légère (auto sur petit PC, ou Profil > Réglages) ---- */
+.lite{--blur:none}.lite .ov{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(5,4,14,.92)}.lite #bg i,.lite .btn.pri::before,.lite .logo.big b{animation:none}.lite #stars{display:none}.lite #top,.lite #nav{background:#0c0a1b;backdrop-filter:none}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div id="bg" aria-hidden="true"><i></i><i></i><i></i><canvas id="stars"></canvas><div id="halo"></div></div>
+<div id="boot"><span class="logo big" data-logo></span><div class="bar"><i id="bootp"></i></div><p id="bootm" class="mut sm" role="status"></p></div>
+<div id="auth" class="hide"></div>
+<div id="app" class="hide">
+  <header id="top">
+    <span class="logo" data-logo></span>
+    <button class="pill num" id="stk" data-go="home" aria-label="Boosters disponibles"></button>
+    <button class="pill num" id="coins" data-go="shop" aria-label="Mes pièces"><svg class="coin"><use href="#coin"/></svg><span id="cval">0</span></button>
+    <button class="ava" id="ava" data-go="profile" aria-label="Mon profil"></button>
+  </header>
+  <nav id="nav" aria-label="Navigation"></nav>
+  <main id="page"></main>
+</div>
+<div id="toasts" role="status"></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="gs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6fe6f7"/><stop offset=".5" stop-color="#7c5cff"/><stop offset="1" stop-color="#ff4fd8"/></linearGradient>
+  <linearGradient id="gc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffeeb0"/><stop offset=".5" stop-color="#ffc857"/><stop offset="1" stop-color="#d97f14"/></linearGradient>
+  <symbol id="mark" viewBox="0 0 100 100"><path d="M52 2 78 34 60 98 34 72Z" fill="url(#gs)"/><path d="M52 2 78 34 54 44Z" fill="#fff" opacity=".75"/><path d="M54 44 60 98 34 72Z" fill="#fff" opacity=".28"/><path d="M26 22 38 40 24 78 8 50Z" fill="url(#gs)" opacity=".85"/><path d="M88 42 97 58 84 84 76 64Z" fill="url(#gs)" opacity=".85"/></symbol>
+  <symbol id="coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="url(#gc)"/><circle cx="12" cy="12" r="8.3" fill="none" stroke="#a65c06" stroke-width="1.2" opacity=".7"/><path d="m12.4 5.8 3 4-2.2 8.4-3.6-3.4Z" fill="#8a4a04"/></symbol>
+</defs></svg>
+
+<!-- ================= LES CARTES =================
+Pour ajouter un animé : colle un bloc à la fin (jamais au milieu), soit au format compact ci-dessous,
+soit tel quel depuis tes fichiers .txt. Les doublons sont fusionnés tout seuls.
+@ Titre affiché | titre de recherche AniList
+MYTHIQUE: Nom 1, Nom 2
+LEGENDAIRE: ...   EPIQUE: ...   RARE: ...   PEU COMMUN: ...   COMMUN: ...
+Ne renomme pas une carte existante : son nom sert d'identifiant dans les sauvegardes. -->
+<script type="text/plain" id="cartes">
+@ One Piece | One Piece
+MYTHIQUE: Monkey D. Luffy, Roronoa Zoro, Sanji, Nami, Nico Robin, Tony Tony Chopper, Usopp, Franky, Brook, Portgas D. Ace, Sabo, Trafalgar Law, Shanks, Dracule Mihawk, Edward Newgate (Barbe Blanche), Gol D. Roger, Boa Hancock, Jinbe, Kaido, Charlotte Linlin (Big Mom), Marshall D. Teach (Barbe Noire), Monkey D. Garp, Eustass Kid, Donquixote Doflamingo, Silvers Rayleigh
+LEGENDAIRE: Crocodile, Akainu (Sakazuki), Aokiji (Kuzan), Kizaru (Borsalino), Fujitora (Issho), Ryokugyu (Aramaki), Sengoku, Smoker, Koby, Buggy, Nefertari Vivi, Yamato, Kin'emon, Marco, Enel, Bartolomeo, Rosinante (Corazon), Perona, Rob Lucci, Carrot, Charlotte Katakuri, Killer, Emporio Ivankov, Monkey D. Dragon, Bon Clay (Mr.2), Kozuki Oden, Zeff, Gecko Moria, Arlong, Bartholomew Kuma, Shirahoshi, Cavendish, Fisher Tiger, Vegapunk, Dr. Hiluluk, Dr. Kureha, Bell-mère, Kuina, Tashigi, Charlotte Perospero
+EPIQUE: Charlotte Smoothie, Charlotte Cracker, Charlotte Pudding, Charlotte Brûlée, Capone Bege, Basil Hawkins, Scratchmen Apoo, X Drake, Urouge, Jewelry Bonney, Bepo, Penguin, Shachi, Jesus Burgess, Van Augur, Laffitte, Shiryu, Kaku, Kalifa, Blueno, Jabra, Fukurou, Kumadori, Spandam, Nico Olvia, Wapol, Dalton, Daz Bones (Mr.1), Galdino (Mr.3), Miss Goldenweek, Miss Doublefinger, Wyper, Gan Fall, Hody Jones, Vander Decken IX, Neptune, Otohime, Fukaboshi, Ryuboshi, Manshelly, Sentomaru, Tsuru, Momonosuke, Kikunojo, Raizo, Kanjuro, Denjiro, Ashura Doji, King, Queen, Jack, Who's-Who, Ulti, Page One, Black Maria, Sasaki, Kawamatsu, Tama, Kozuki Orochi, Kozuki Hiyori, Toko, Trebol, Diamante, Pica, Vergo, Baby 5, Buffalo, Dellinger
+RARE: Koala, Hajrudin, Kyros, Rebecca, Viola, Leo, Sai, Bellamy, Elizabello II, Orlumbus, Ideo, Dagama, Abdullah, Jeet, Blue Gilly, Machvise, Señor Pink, Gladius, Lao G, Suleiman, Pedro, Nekomamushi, Inuarashi, Wanda, Pekoms, Bobbin, Charlotte Chiffon, Charlotte Galette, Charlotte Compote, Charlotte Opera, Charlotte Mont-d'Or, Tamago, Flampe, Iceburg, Paulie, Tilestone, Peeply Lulu, Yokozuna, Kokoro, Chimney, Gonbe, Absalom, Ryuma, Hogback, Cindry, Lola, Marguerite, Sandersonia, Gloriosa (Grand-mère Nyon), Magellan, Hannyabal, Saldeath, Sadi, Domino, Blugori, Squard, Momonga, Doberman, Onigumo, Strawberry, Vista, Izo, Jozu, Rakuyo, Blamenco, Atmos, Namur, Haruta, Fossa, Curiel, Kingdew, Blenheim, Thatch, Whitey Bay, Yasopp, Benn Beckman, Lucky Roo, Higuma, Curly Dadan, Makino, Woop Slap, Dogra, Magra, Kaya, Hina, Momousagi, Mr.4 (Babe), Miss Merry Christmas, Mr.5 (Gem), Miss Valentine, Igaram, Chaka, Pell, Karoo, Kohza, Toto, Conis, Braham
+PEU COMMUN: Genbo, Aisa, Laki, Pierre, Gedatsu, Shura, Satori, Ohm, Hotori, Kotori, Yama, Kamakiri, Alvida, Morgan, Helmeppo, Django, Kuro, Sham, Buchi, Don Krieg, Gin, Pearl, Fullbody, Kuroobi, Chew, Hatchan, Mohmoo, Johnny, Yosaku, Patty, Carne, Genzo, Nojiko, Nezumi, Gaimon, Montblanc Cricket, Masira, Shoujou, Foxy, Porche, Hamburg, Itomimizu, Dorry, Brogy, Crocus, Laboon, Gabra, Tom, Spandine, Pagaya, Ikaros Much, Dosun, Zeo, Wadatsumi, Hyouzou, Surume, Daruma, Aladine, Camie, Pappag, Madame Shyarly, Den, Hattori, Mozu, Kiwi, Onimaru, Kurozumi Semimaru, Kurozumi Higurashi, Shinobu, Hyogoro, Tonoyasu, Ebisu, Shimotsuki Yasuie, Tenguyama Hitetsu, Kozuki Sukiyaki, Sanjuan Wolf, Avalo Pizarro, Catarina Devon, Vasco Shot, Doc Q, Stronger, Heat, Wire, Prince Grus, Vinsmoke Judge, Vinsmoke Reiju, Vinsmoke Ichiji, Vinsmoke Niji, Vinsmoke Yonji, Charlotte Oven, Charlotte Daifuku, Charlotte Newshi, Charlotte Amande, Streusen, Zeus, Prometheus
+COMMUN: Hongo, Limejuice, Monster, Bonk Punch, Scopper Gaban, Zephyr (Z), Maynard, Ain, T-Bone, Lacroix, Stainless, Yarisugi, Dalmatian, Jonathan, Mozambia, Comil, Brannew, Bastille, Doll, Hibari, Karasu, Lindbergh, Belo Betty, Morley, Hack, Bunny Joe, Inazuma, Terry Gilteo, Ginny, Oars, Oimo, Kashii, Nefertari Cobra, Banchina, Su, Big Pan, Gyro, Bluejam, Gasparde, Wetton, Sarquiss, Caribou, Coribou, Rocks D. Xebec, Shiki, Gild Tesoro, Baccarat, Dice, Hamlet, Sheepshead, Holdem, Drophy, Speed, Babanuki, Cabaji, Mohji, Richie, Chouchou, Chess, Kuromarimo, Ninjin, Piiman, Tamanegi, Hildon, Clover
+
+@ Attack on Titan | Shingeki no Kyojin
+MYTHIQUE: Eren Jaeger, Mikasa Ackerman, Armin Arlert, Levi Ackerman, Erwin Smith, Hange Zoë, Reiner Braun, Annie Leonhart, Historia Reiss, Zeke Jaeger, Jean Kirstein, Sasha Blouse, Connie Springer
+LEGENDAIRE: Bertholdt Hoover, Pieck Finger, Porco Galliard, Falco Grice, Gabi Braun, Floch Forster, Kenny Ackerman, Grisha Jaeger, Carla Jaeger, Ymir, Ymir Fritz, Moblit Berner, Mike Zacharias, Petra Ral, Oluo Bozado, Eld Jinn, Gunther Schultz, Nile Dok, Dot Pixis, Marco Bott
+EPIQUE: Keith Shadis, Rod Reiss, Uri Reiss, Frieda Reiss, Dina Fritz, Eren Kruger, Theo Magath, Willy Tybur, Lara Tybur, Kiyomi Azumabito, Yelena, Onyankopon, Zofia, Udo, Nicolo, Lobov, Hannes, Dazz, Boris Feulner, Marlowe Freudenberg, Hitch Dreyse, Gelgar, Nanaba, Henning, Kitz Weilman, Darius Zackly, Dimo Reeves, Mina Carolina, Thomas Wagner, Mylius Zeramuski, Nack Tierce, Franz Kefka, Hannah Diamant, Samuel Linke-Jackson, Rico Brzenska, Ilse Langnar, Sannes, Kaya, Lynne
+RARE: Isabel Magnolia, Farlan Church, Keiji Shinzo, Mitabi Jarnach
+PEU COMMUN: Marcel Galliard, Colt Grice, Ramzi
+
+@ My Hero Academia | Boku no Hero Academia
+MYTHIQUE: Izuku Midoriya, Katsuki Bakugo, Shoto Todoroki, All Might, Ochaco Uraraka, Tenya Iida, Eraser Head, Endeavor, Hawks, Dabi, Tomura Shigaraki, All For One, Himiko Toga, Stain, Eijiro Kirishima, Tsuyu Asui, Mirio Togata, Overhaul
+LEGENDAIRE: Momo Yaoyorozu, Denki Kaminari, Fumikage Tokoyami, Mina Ashido, Mashirao Ojiro, Koji Koda, Yuga Aoyama, Kyoka Jiro, Hanta Sero, Rikido Sato, Minoru Mineta, Mezo Shoji, Toru Hagakure, Mei Hatsume, Nejire Hado, Tamaki Amajiki, Present Mic, Midnight, Sir Nighteye, Gran Torino, Best Jeanist, Mirko, Ingenium, Twice, Spinner, Mustard, Kurogiri, Dr. Garaki, Compress, Magne, Muscular, Moonfish, Skeptic, Gentle Criminal, La Brava
+EPIQUE: Inko Midoriya, Rei Todoroki, Fuyumi Todoroki, Natsuo Todoroki, Hitoshi Shinso, Neito Monoma, Itsuka Kendo, Setsuna Tokage, Tetsutetsu Tetsutetsu, Juzo Honenuki, Yosetsu Awase, Kosei Tsuburaba, Pony Tsunotori, Ibara Shiozaki, Reiko Yanagi, Kinoko Komori, Manga Fukidashi, Nirengeki Shoda, Jurota Shishida, Yui Kodai, Camie Utsushimi, Ryukyu, Kamui Woods, Mt. Lady, Gang Orca, Edgeshot, Fat Gum, Snipe, Cementoss, Recovery Girl, Power Loader, Vlad King, Ectoplasm, Thirteen, Principal Nezu, Lunch Rush, Gigantomachia, Rappa, Chronostasis, Eri, Sen Kaibara, Re-Destro, Geten, Curious, Trumpet, Giran, Lady Nagant, Rock Lock, Hound Dog
+RARE: Kuin Hasegawa, Nana Shimura, Mandalay, Pixie-Bob, Ragdoll, Tiger, Star and Stripe, Burnin, Selkie, Backdraft, Death Arms, Crust, Hekiji Tengai, Shihai Kuroiro, Yoichi Shigaraki, Kotaro Shigaraki, Tenko Shimura, Hood
+PEU COMMUN: Pino, Shishikura
+
+@ Demon Slayer | Kimetsu no Yaiba
+MYTHIQUE: Tanjiro Kamado, Nezuko Kamado, Zenitsu Agatsuma, Inosuke Hashibira, Giyu Tomioka, Shinobu Kocho, Kyojuro Rengoku, Tengen Uzui, Muzan Kibutsuji, Akaza, Kanao Tsuyuri, Sanemi Shinazugawa, Mitsuri Kanroji, Muichiro Tokito, Gyomei Himejima, Obanai Iguro
+LEGENDAIRE: Douma, Kokushibo, Gyutaro, Daki, Rui, Enmu, Kaigaku, Hantengu, Nakime, Genya Shinazugawa, Kagaya Ubuyashiki, Sakonji Urokodaki, Sabito, Makomo, Tamayo, Yushiro, Kanae Kocho, Yoriichi Tsugikuni, Aoi Kanzaki, Hotaru Haganezuka, Kotetsu, Tanjuro Kamado, Kie Kamado, Sumi Nakahara, Kiyo Terauchi, Naho Takada, Kyogai, Susamaru, Yahaba, Sekido, Karaku, Urogi, Zohakuten, Aizetsu
+EPIQUE: Takeo Kamado, Hanako Kamado, Shigeru Kamado, Rokuta Kamado, Amane Ubuyashiki, Hinaki Ubuyashiki, Nichika Ubuyashiki, Kuina Ubuyashiki, Kiriya Ubuyashiki, Kanata Ubuyashiki, Teruko, Kasugai Crow, Kaburamaru, Shinjuro Rengoku, Senjuro Rengoku, Yuichiro Tokito, Michikatsu Tsugikuni, Tecchin Tecchikawahara, Murata, Jigoro Kuwajima, Gonnosuke
+RARE: Makio, Suma
+
+@ Jujutsu Kaisen | Jujutsu Kaisen
+MYTHIQUE: Yuji Itadori, Megumi Fushiguro, Nobara Kugisaki, Satoru Gojo, Ryomen Sukuna, Yuta Okkotsu, Kento Nanami, Suguru Geto, Toji Fushiguro, Maki Zenin, Toge Inumaki, Panda, Mahito, Jogo, Hanami, Kenjaku
+LEGENDAIRE: Aoi Todo, Mai Zenin, Kasumi Miwa, Noritoshi Kamo, Momo Nishimiya, Kokichi Muta, Kinji Hakari, Kirara Hoshi, Hana Kurusu, Naoya Zenin, Naobito Zenin, Ogi Zenin, Masamichi Yaga, Shoko Ieiri, Kiyotaka Ijichi, Yuki Tsukumo, Uraume, Choso, Eso, Kechizu, Rika Orimoto, Tengen, Fumihiko Takaba, Hiromi Higuruma, Hajime Kashimo, Charles Bernard, Reggie Star, Dagon, Ryu Ishigori, Yorozu, Larue
+EPIQUE: Tsumiki Fushiguro, Utahime Iori, Atsuya Kusakabe, Akari Nitta, Haruta Shigemo, Mei Mei, Ui Ui, Yoshinobu Gakuganji, Takuma Ino, Nanako Hasaba, Mimiko Hasaba, Junpei Yoshino, Yu Haibara, Riko Amanai, Misato Kuroi, Takako Uro, Kurourushi, Jinichi Zenin, Gorilla Panda
+
+@ Hunter x Hunter | Hunter x Hunter (2011)
+MYTHIQUE: Gon Freecss, Killua Zoldyck, Kurapika, Leorio Paradinight, Hisoka Morow, Chrollo Lucilfer, Meruem, Isaac Netero, Ging Freecss, Illumi Zoldyck, Neferpitou, Biscuit Krueger, Kite, Feitan Portor, Pakunoda, Nobunaga Hazama
+LEGENDAIRE: Silva Zoldyck, Zeno Zoldyck, Alluka Zoldyck, Kalluto Zoldyck, Milluki Zoldyck, Mito Freecss, Pokkle, Uvogin, Machi Komacine, Phinks Magcub, Franklin Bordeau, Shalnark, Kortopi, Shizuku Murasaki, Bonolenov, Hanzo, Ponzu, Zazan, Kanzai, Tonpa, Gittarackur, Pyon, Youpi, Shaiapouf, Komugi, Palm Siberia, Knuckle Bine, Shoot McMahon, Morel Mackernasey, Knov, Kastro, Wing, Zushi, Cheadle Yorkshire, Pariston Hill, Ikalgo, Welfin, Colt, Razor, Leol, Benjamin Kakin
+EPIQUE: Satotz, Menchi, Buhara, Sadaso, Majitani, Tsubone, Gotoh, Canary, Amane, Zebro, Kikyo Zoldyck, Maha Zoldyck, Lippo, Tsezguerra, Bara, Cheetu, Meleoron, Beans, Pike, Senritsu, Neon Nostrade, Light Nostrade, Squala, Basho, Abengane, Todo, Genthru, Sub
+RARE: Kiriko, Cluck, Dwun, Rammot, Bloster
+
+@ Fairy Tail | Fairy Tail
+MYTHIQUE: Natsu Dragneel, Lucy Heartfilia, Gray Fullbuster, Erza Scarlet, Happy, Wendy Marvell, Gajeel Redfox, Laxus Dreyar, Makarov Dreyar, Mirajane Strauss, Juvia Lockser, Zeref Dragneel, Jellal Fernandes, Gildarts Clive, Levy McGarden, Lisanna Strauss, Carla, Elfman Strauss, Cana Alberona
+LEGENDAIRE: Wakaba Mine, Macao Conbolt, Romeo Conbolt, Warren Rocko, Max Alors, Nab Lasaro, Reedus Jonah, Droy, Jet, Alzack Connell, Bisca Connell, Laki Olietta, Evergreen, Freed Justine, Bickslow, Mavis Vermilion, Precht Gaebolg, Porlyusica, Ultear Milkovich, Meredy, Ur, Silver Fullbuster, Igneel, Grandeeney, Metalicana, Weisslogia, Skiadrum, Acnologia, Mard Geer, Invel Yura, Hades, Sting Eucliffe, Rogue Cheney, Lector, Frosch, Minerva Orland, Yukino Aguria, Rufus Lore, Orga Nanagear, Jura Neekis, Lyon Vastia, Sherry Blendy, Ren Akatsuki, Eve Tearm, Hibiki Lates, Ichiya Vandalay Kotobuki, Jenny Realight, Millianna, Arana Webb, Kagura Mikazuchi, Chelia Blendy
+EPIQUE: Mest Gryder, Rustyrose, Midnight, Erik (Cobra), Angel, Racer, Hoteye, Cubellios, Kinana, Brain, Kyoka, Franmalth, Tempesta, Jackal, Torafuzar, Keyes, Kain Hikaru, Azuma, Caprico, Zancrow, Bluenote Stinger, Jose Porla, Totomaru, Sol, Aria, Sue, Yajima, Plue, Aquarius, Taurus, Virgo, Loke, Cancer, Capricorn, Aries, Gemini, Sagittarius, Scorpio, Crux, Horologium, Lyra, Nikora, Pisces, Libra
+RARE: Simon, Kageyama, Sugarboy, Oak, Dan Straight, Yomazu, Wally Buchanan, Nullpudding, Kawazu, Jackpot, Yuka Suzuki, Vijeeter, Lamy, Beth Vanderwood, Flare Corona, Zoldeo, Kamika, Aldoron, Ooba Babasaheb, Goldmine, Lahar, Irene Belserion, Chapati Lola, Master Bob
+PEU COMMUN: Hisui E. Fiore, Arcadios, Warrod Sekai, Zera
+
+@ Fullmetal Alchemist | Fullmetal Alchemist: Brotherhood
+MYTHIQUE: Edward Elric, Alphonse Elric, Roy Mustang, Riza Hawkeye, Winry Rockbell, Maes Hughes
+LEGENDAIRE: Alex Louis Armstrong, Scar, Envy, Lust, Greed (Ling Yao), King Bradley (Wrath)
+EPIQUE: Van Hohenheim, Izumi Curtis, Ling Yao, Lan Fan, May Chang, Olivier Mira Armstrong, Gluttony, Pride (Selim Bradley), Father, Greed (Original), Maria Ross
+RARE: Jean Havoc, Kain Fuery, Heymans Breda, Vato Falman, Pinako Rockbell, Trisha Elric, Solf J. Kimblee, Sig Curtis, Dolcetto, Martel, Dorochet, Zampano, Jerso, Basque Grand, Shou Tucker, Nina Tucker
+PEU COMMUN: Alexander, Barry the Chopper, Fu, Fletcher Tringham, Russell Tringham, Isaac McDougal, Cornello, Lyra, Rose, Dante, Miles, Buccaneer, Heinkel, Darius, Denny Brosh, Roa
+COMMUN: Frank Archer, Gracia Hughes, Elicia Hughes, Yoki, Sloth, Xiao-Mei, Garfiel, Clemin
+
+@ JoJo's Bizarre Adventure | JoJo no Kimyou na Bouken
+MYTHIQUE: Jotaro Kujo, Joseph Joestar, Jonathan Joestar, Josuke Higashikata, Giorno Giovanna, Jolyne Cujoh, Dio Brando, Noriaki Kakyoin
+LEGENDAIRE: Jean Pierre Polnareff, Muhammad Avdol, Yoshikage Kira, Bruno Bucciarati, Diavolo, Narancia Ghirga, Caesar Zeppeli, Robert E.O. Speedwagon, Okuyasu Nijimura
+EPIQUE: Koichi Hirose, Rohan Kishibe, Guido Mista, Leone Abbacchio, Pannacotta Fugo, Trish Una, Risotto Nero, Prosciutto, Pesci, Formaggio, Ghiaccio, Illuso, Melone, Squalo, Tiziano
+RARE: Secco, Cioccolata, Doppio, Lisa Lisa, Rudol von Stroheim, Wamuu, Kars, Esidisi, Santana, Iggy, Hol Horse, Vanilla Ice, N'Doul, Alessi, Midler, Enya Geil, Oingo, Boingo, Mariah, D'Arby the Elder, D'Arby the Younger, Pet Shop
+PEU COMMUN: Weather Report, Ermes Costello, Foo Fighters, Emporio Alnino, Enrico Pucci, Narciso Anasui, Johngalli A, Miu Miu, Sports Maxx, Gwess, Donatello Versus, Funny Valentine, Johnny Joestar, Gyro Zeppeli, Diego Brando, Hot Pants, Lucy Steel, Mountain Tim, Ringo Roadagain, Wekapipo, Blackmore, Sandman
+COMMUN: Magent Magent, Tomoko Higashikata, Yukako Yamagishi, Shigekiyo Yangu, Reimi Sugimoto, Keicho Nijimura, Toshikazu Hazamada, Mikitaka Hazekura, Tonio Trussardi, Aya Tsuji, Suzi Q, Erina Pendleton, Tarkus, Bruford, Straizo, Dire, Poco, Jack the Ripper, Tonpetty, Will A. Zeppeli, Kenzo, Cheetah, Rubber Soul
+
+@ Pokémon | Pokemon
+MYTHIQUE: Ash Ketchum, Pikachu, Charizard, Eevee, Mewtwo, Greninja, Lucario, Gengar, Snorlax, Jessie, James
+LEGENDAIRE: Meowth, Misty, Brock, Giovanni, Gary Oak, Professor Oak, Squirtle, Bulbasaur, Togepi, Psyduck, Jigglypuff, Lugia
+EPIQUE: Rayquaza, Gyarados, Dragonite, Blastoise, Venusaur, Cynthia, Lance, Red, Blue, Steven Stone, Leon, Lillie, May, Max, Dawn, Iris, Cilan, Serena, Clemont, Bonnie, Goh
+RARE: Chloe, Mew, Charmander, Wobbuffet, Arbok, Ekans, Weezing, Primarina, Mimikyu, Garchomp, Gardevoir, Sceptile, Blaziken, Swampert, Piplup, Turtwig, Chimchar, Infernape, Staraptor, Buizel, Ho-Oh, Entei, Raikou, Suicune, Celebi, Arceus, Dialga, Palkia, Giratina, Kyogre
+PEU COMMUN: Groudon, Zekrom, Reshiram, Gible, Metagross, Umbreon, Espeon, Sylveon, Vaporeon, Jolteon, Flareon, Leafeon, Glaceon, Pidgeot, Butterfree, Oshawott, Snivy, Tepig, Latios, Latias, Deoxys, Absol, Zoroark, Roserade, Toxicroak, Mudkip, Torchic, Treecko, Lapras, Raichu
+COMMUN: Vulpix, Ninetales, Growlithe, Arcanine, Nidoking, Nidoqueen, Alakazam, Machamp, Magikarp, Ditto, Porygon, Onix, Pidgey, Rattata, Jynx, Mr. Mime, Professor Elm, Professor Birch, Professor Rowan, Professor Juniper, Professor Sycamore, Nurse Joy, Officer Jenny, Lt. Surge, Sabrina, Erika, Koga, Blaine, Whitney, Morty, Falkner, Bugsy, Pryce
+
+@ Black Clover | Black Clover
+MYTHIQUE: Asta, Yuno, Noelle Silva, Yami Sukehiro, Julius Novachrono, Mimosa Vermillion
+LEGENDAIRE: Luck Voltia, Magna Swing, Vanessa Enoteca, Zora Ideale, Charmy Pappitson, Gauche Adlai, Gordon Agrippa
+EPIQUE: Grey, Finral Roulacase, Secre Swallowtail, Nacht Faust, Fuegoleon Vermillion, Leopold Vermillion, Mereoleona Vermillion, William Vangeance, Nozel Silva, Solid Silva, Nebra Silva
+RARE: Dorothy Unsworth, Klaus Lunettes, Rill Boismortier, Sol Marron, Jack the Ripper, Langris Vaude, Vetto, Catherine, Charlotte Roselei, Marx Francois, Kaiser Granvorka, Fana, Licht, Patri, Vanica Zogratis, Dante Zogratis
+PEU COMMUN: Zenon Zogratis, Lucius Zogratis, Lucifero, Megicula, Zagred, Rhya, Fanzell Kruger, Lumiere Silvamillion Clover, Sister Lily, Father Orsi, Sally, Henry Legolant, Gadjah, Heath Grice, Rades Spirito
+COMMUN: Kirsch Vermillion, Mars, Lira, Liebe, Valtos, Bell, Sekke Bronzazza, Ladros, Learge, Kiato Hirsch, Nash, Hamon, Gueldre Poizot
+
+@ Death Note | Death Note
+MYTHIQUE: Light Yagami, L, Misa Amane, Ryuk
+LEGENDAIRE: Near, Mello, Matsuda, Soichiro Yagami
+EPIQUE: Sayu Yagami, Sachiko Yagami, Rem, Watari, Kiyomi Takada, Teru Mikami, Shuichi Aizawa
+RARE: Kanzo Mogi, Hideki Ide, Raye Penber, Naomi Misora, Hirokazu Ukita, Kyosuke Higuchi, Sidoh, Gelus, Demegawa, Takuo Shibuimaru
+PEU COMMUN: Arma, Wedy, Roger Ruvie, Halle Lidner, Stephen Gevanni, Anthony Lester, Kitamura, Aiber
+COMMUN: Matt, Namikawa, Yuri, Lind L. Tailor
+
+@ One Punch Man | One Punch Man
+MYTHIQUE: Saitama, Genos, Garou, Tatsumaki, Fubuki, King
+LEGENDAIRE: Bang (Silver Fang), Mumen Rider, Metal Bat, Child Emperor, Atomic Samurai, Puri-Puri Prisoner, Speed-o'-Sound Sonic
+EPIQUE: Boros, Flashy Flash, Watchdog Man, Drive Knight, Metal Knight, Zombieman, Amai Mask, Superalloy Darkshine, Blast, Tank-Top Master
+RARE: Bakuzan, Stinger, Suiryu, Iaian, Pig God, Spring Mustachio, Lightning Max, Gouketsu, Elder Centipede, Orochi, Psykos, Do-S, Mosquito Girl, Vaccine Man, Crablante, Beast King
+PEU COMMUN: Carnage Kabuto, Deep Sea King, Hammerhead, Rover, Kamikaze, Gale Wind, Smile Man, Tareo, Wild Horn, Jet Nice Guy, Gyoro Gyoro, Mountain Ape, Choze, Okamaitachi
+COMMUN: Black Sperm, Evil Natural Water, Phoenix Man, Awakened Cockroach, Homeless Emperor, Marugori, Gelato, Narinki, Nyan, Kuseno, Tank Top Black Hole, Tank Top Tiger, Tank Top Vegetarian, Zenko, Sitch, Lily, Death Gatling
+
+@ Seven Deadly Sins | Nanatsu no Taizai
+MYTHIQUE: Meliodas, Elizabeth Liones, Ban, King, Diane
+LEGENDAIRE: Gowther, Merlin, Escanor, Hawk, Hendrickson, Dreyfus
+EPIQUE: Zeldris, Estarossa, Derieri, Monspeet, Galand, Melascula, Gelda, Drole, Gloxinia, Margaret Liones
+RARE: Veronica Liones, Gilthunder, Howzer, Griamore, Jericho, Guila, Zaneri, Zaratras, Fraudrin, Cusack, Arthur Pendragon, Chandler, Matrona, Helbram, Jenna
+PEU COMMUN: Zhivago, Mael, Tarmiel, Sariel, Ludociel, Elaine, Jelamet, Cain Barzad, Slader, Eastin, Vivian, Ellatte, Hauser, Pelliot, Bartra Liones
+COMMUN: Denzel, Weinheidt, Calmadious, Dogedo, Gila, Dolores, Tioreh, Nerobasta, Taizoo, Trista, Jude, Sasha, Waillo, Zel, Giyuun
+
+@ Tokyo Ghoul | Tokyo Ghoul
+MYTHIQUE: Ken Kaneki, Touka Kirishima, Ayato Kirishima, Hideyoshi Nagachika
+LEGENDAIRE: Rize Kamishiro, Juuzou Suzuya, Kishou Arima, Koutarou Amon, Akira Mado
+EPIQUE: Uta, Kimi Nishino, Nishiki Nishio, Yoshimura, Hinami Fueguchi, Eto Yoshimura, Shuu Tsukiyama, Renji Yomo
+RARE: Tatara, Nico, Ginshi Bin, Kurona, Nashiro, Seidou Takizawa, Kuki Urie, Hairu Ihei, Mutsuki Tooru, Shirazu Ginshi, Saiko Yonebayashi, Haise Sasaki
+PEU COMMUN: Kazuichi Banjou, Kanae von Rosewald, Ishida, Naki, Yamori, Itori, Irimi Kaya, Chie Hori, Hanbee Shinohara, Washu Yoshitoki
+COMMUN: Ryouko Fueguchi, Matsuri Washu, Matsumae, Ui Koori, Furuta Nimura, Shachi Matsumae, Kanou, Yakumo Oomori
+
+@ Sword Art Online | Sword Art Online
+MYTHIQUE: Kirito, Asuna, Sinon, Leafa, Klein
+LEGENDAIRE: Agil, Silica, Lisbeth, Yui, Heathcliff (Akihiko Kayaba), Eugeo
+EPIQUE: Alice Schuberg, Quinella, Yuuki Konno, Nobuyuki Sugou, Kuradeel, Sachi, Strea, Kizmel, Fanatio Synthesis Two
+RARE: Bercouli Synthesis One, Cardinal, Selka Zuberg, Ronie Arabel, Tiese Schtrinen, Raios Antinous, Humbert Zizek, Dee Eyes El, Golgorosso Bakasu, Chudelkin, Fizel, Linel, Lyla, Seven, Sumeragi
+PEU COMMUN: Death Gun, Gabriel Miller, Eiji Nochizawa, Keita, Tetsuo, Ducker, Sasamaru, Argo, Kibaou, Lind, Diabel
+COMMUN: Schmitt, Tilnel, Fuuka, Yolko, Rinko, Sakuya, Alicia Rue, Lux, Premiere, Philia, Eolyne
+
+@ Chainsaw Man | Chainsaw Man
+MYTHIQUE: Denji, Power, Aki Hayakawa, Makima
+LEGENDAIRE: Pochita, Kobeni Higashiyama, Himeno, Angel Devil
+EPIQUE: Kishibe, Reze, Quanxi, Beam, Yoshida Hirofumi, Santa Claus, Violence Fiend
+RARE: Galgali, Asa Mitaka, Yoru, Nayuta, Barem, Fami, Falling Devil, Gun Devil, Darkness Devil
+PEU COMMUN: Eternity Devil, Katana Man, Pingzi, Tolka, Cosmo, Sawatari Akane, Kigo, Ghost Devil
+COMMUN: Meowy, Hirokazu Arai, Miyamoto, Snake Devil, Tiger Devil, Leech Devil, Zombie Devil
+
+@ Haikyu!! | Haikyuu!!
+MYTHIQUE: Shoyo Hinata, Tobio Kageyama, Kei Tsukishima, Tadashi Yamaguchi, Daichi Sawamura
+LEGENDAIRE: Koshi Sugawara, Asahi Azumane, Yu Nishinoya, Ryunosuke Tanaka, Kenma Kozume, Tetsuro Kuroo
+EPIQUE: Kotaro Bokuto, Keiji Akaashi, Wakatoshi Ushijima, Tooru Oikawa, Hajime Iwaizumi, Atsumu Miya, Osamu Miya, Rintaro Suna, Shinsuke Kita, Kiyoko Shimizu
+RARE: Hitoka Yachi, Ittetsu Takeda, Keishin Ukai, Satori Tendo, Eita Semi, Morisuke Yaku, Lev Haiba, Nobuyuki Kai, Taketora Yamamoto, Kenjiro Shirabu, Tsutomu Goshiki, Kenji Futakuchi, Takanobu Aone, Yuutarou Kindaichi, Akira Kunimi
+PEU COMMUN: Kiyoomi Sakusa, Motoya Komori, Aran Ojiro, Kourai Hoshiumi, Kentarou Kyotani, Akiteru Tsukishima, Yasufumi Nekomata, Mizuki Irihata, Issei Matsukawa, Takahiro Hanamaki, Yuuji Terushima, Chikara Ennoshita, Ryuu Narita, Kinoshita Hisashi, Washijou
+COMMUN: Tanaka Saeko, Michimiya Yui, Hinata Natsu, Komi Haruki, Hirugami Sachirou, Yamagata Hayato, Yahaba Shigeru, Watari Shinji, Fukunaga Shouhei, Inuoka Sou, Shibayama Yuuki
+
+@ Gintama | Gintama
+MYTHIQUE: Gintoki Sakata, Shinpachi Shimura, Kagura, Sadaharu
+LEGENDAIRE: Elizabeth, Kotaro Katsura, Shinsuke Takasugi, Tatsuma Sakamoto, Toshiro Hijikata
+EPIQUE: Sogo Okita, Isao Kondo, Sagaru Yamazaki, Tae Shimura, Tsukuyo, Ayame Sarutobi, Taizo Hasegawa, Otose
+RARE: Catherine, Tama, Umibozu, Kamui, Abuto, Matako Kijima, Bansai Kawakami, Nobume Imai, Isaburo Sasaki, Saigo Tokumori, Zenzo Hattori, Kyubei Yagyu
+PEU COMMUN: Hinowa, Hosen, Shouyou Yoshida, Utsuro, Mutsu, Nobunobu, Takechi Henpeita, Jiraia, Kyoshiro Mibu, Ikumatsu, Seita
+COMMUN: Nizo Okada, Matsudaira Katakuriko, Gengai Hiraga, Tetsuko Murata, Tetsuya Murata, Kotetsu Murata, Kamenashi Kyuuzou
+
+@ Code Geass | Code Geass: Hangyaku no Lelouch
+MYTHIQUE: Lelouch Lamperouge, Suzaku Kururugi, C.C., Kallen Stadtfeld
+LEGENDAIRE: Nunnally Lamperouge, Euphemia li Britannia, Cornelia li Britannia, Schneizel el Britannia, Charles zi Britannia
+EPIQUE: V.V., Rolo Lamperouge, Jeremiah Gottwald, Villetta Nu, Gino Weinberg, Anya Alstreim, Bismarck Waldstein, Lloyd Asplund
+RARE: Cecile Croomy, Shirley Fenette, Milly Ashford, Rivalz Cardemonde, Nina Einstein, Sayoko Shinozaki, Diethard Ried, Yoshitaka Minami, Kaname Ohgi, Tamaki Shinichiro, Rakshata Chawla, Kyoshiro Tohdoh
+PEU COMMUN: Li Xingke, Tianzi, Darlton, Clovis la Britannia, Marianne vi Britannia, Dorothea Ernst, Monica Kruszewski, Leila Malcal, Sumeragi Kaguya, Chiba Nagisa, Gilbert G.P. Guilford
+COMMUN: Prince Odysseus, Asahina Naomi, Cao Gao, Xianglin, Orpheus Zevon, Nonette Enneagram, Luciano Bradley, Bartley Asprius, Oldrin Zevon, Kewell Soresi
+
+@ Neon Genesis Evangelion | Shinseiki Evangelion
+MYTHIQUE: Shinji Ikari, Rei Ayanami, Asuka Langley Soryu, Misato Katsuragi
+LEGENDAIRE: Gendo Ikari, Ritsuko Akagi, Kaworu Nagisa, Ryoji Kaji, Toji Suzuhara
+EPIQUE: Kensuke Aida, Hikari Horaki, Kozo Fuyutsuki, Maya Ibuki, Makoto Hyuga, Shigeru Aoba, Pen Pen, Yui Ikari
+RARE: Mari Illustrious Makinami, Keel Lorenz, Naoko Akagi, Sachiel, Shamshel, Ramiel, Gaghiel, Israfel, Sandalphon, Matarael, Sahaquiel
+PEU COMMUN: Ireul, Leliel, Bardiel, Zeruel, Arael, Armisael, Lilith, Adam, Kyoko Zeppelin Soryu
+COMMUN: Shiro Tokita, Nozomi Horaki, Kodama Horaki, Mana Kirishima, Mayumi Yamagishi, Eva-01, Eva-02, Eva-00, Eva-03, Eva-13
+
+@ Dr. Stone | Dr. STONE
+MYTHIQUE: Senku Ishigami, Taiju Oki, Yuzuriha Ogawa
+LEGENDAIRE: Tsukasa Shishio, Chrome, Kohaku
+EPIQUE: Ruri, Kaseki, Gen Asagiri, Ryusui Nanami, Kinro
+RARE: Ginro, Magma, Suika, Francois, Hyoga, Mantle, Nikki, Xeno Houston
+PEU COMMUN: Stanley Snyder, Byakuya Ishigami, Turquoise, Amaryllis, Lillian Weinberg, Minami, Mozu, Kirisame
+COMMUN: Ukyo Saionji, Homura, Ibara, Yo, Chelsea, Joel
+
+@ Re:Zero | Re:Zero kara Hajimeru Isekai Seikatsu
+MYTHIQUE: Subaru Natsuki, Emilia, Rem, Ram, Beatrice
+LEGENDAIRE: Puck, Roswaal L Mathers, Petelgeuse Romanee-Conti, Reinhard van Astrea, Felt
+EPIQUE: Crusch Karsten, Felix Argyle, Priscilla Barielle, Anastasia Hoshin, Julius Euclius, Elsa Granhiert, Garfiel Tinsel, Otto Suwen, Frederica Baumann
+RARE: Wilhelm van Astrea, Theresia van Astrea, Echidna, Satella, Regulus Corneas, Capella Emerada Lugunica, Sirius, Lye Batenkaitos, Aldebaran, Meili Portroute, Patrasche, Liliana Masquerade
+PEU COMMUN: Rom, Flop, Louis Arneb, Hector, Ricardo Welkin, Mimi Pearlbaton, Hetaro Pearlbaton, Tivey Pearlbaton, Roy Alphard, Carmilla
+COMMUN: Ryuzu Meyer, Kadomon Rinsalt, Natsuki Schwartz, Natsuki Kenichi, Natsuki Naoko, Reid Astrea, Petra Leyte, Fortuna, Bordeaux, Schult
+
+@ Spy x Family | SPY x FAMILY
+MYTHIQUE: Anya Forger, Loid Forger
+LEGENDAIRE: Yor Forger, Bond Forger
+EPIQUE: Yuri Briar, Franky Franklin, Sylvia Sherwood
+RARE: Henry Henderson, Damian Desmond, Becky Blackbell, Fiona Frost, Camilla
+PEU COMMUN: Donovan Desmond, Ewen Egeburg, Emile Elman, Bill Watkins, Martha
+COMMUN: Dominic, Millie, Sharon, Melinda Desmond
+
+@ Soul Eater | Soul Eater
+MYTHIQUE: Maka Albarn, Soul Eater Evans, Black Star, Tsubaki Nakatsukasa
+LEGENDAIRE: Death the Kid, Liz Thompson, Patty Thompson, Lord Death
+EPIQUE: Medusa Gorgon, Crona, Ragnarok, Franken Stein, Spirit Albarn, Blair, Kim Diehl
+RARE: Jacqueline O'Lantern, Ox Ford, Harvar D. Eclair, Excalibur, Asura, Arachne Gorgon, Mifune, Free, Eruka Frog, Mosquito
+PEU COMMUN: Giriko, Noah, Marie Mjolnir, Sid Barrett, Angela Leon, Mira Naygus, Kilik Rung, Fire, Thunder
+COMMUN: Meme Tatane, Eibon, Shaula Gorgon, Justin Law, Azusa Yumi, Tezca Tlipoca, Gopher, Anya Hepburn
+
+@ Cowboy Bebop | Cowboy Bebop
+MYTHIQUE: Spike Spiegel, Jet Black
+LEGENDAIRE: Faye Valentine, Edward Wong Hau Pepelu Tivrusky IV, Ein
+EPIQUE: Vicious, Julia, Andy von de Oniyate, Gren, Vincent Volaju
+RARE: Laughing Bull, Punch, Judy, Rocco Bonnaro, Mad Pierrot, Electra Ovilo, Annie
+PEU COMMUN: Wen, Lin, Shin, Decker, Doohan, Mao Yenrai
+COMMUN: Domino Walker, Abdul Hakim, Whitney Haggis Matsumoto, Asimov Solensan, Katerina Solensan
+
+@ Steins;Gate | Steins;Gate
+MYTHIQUE: Rintaro Okabe, Kurisu Makise
+LEGENDAIRE: Mayuri Shiina, Itaru Hashida
+EPIQUE: Suzuha Amane, Moeka Kiryu, Ruka Urushibara
+RARE: Faris Nyan-Nyan, Mr. Braun, John Titor, Maho Hiyajo
+PEU COMMUN: Alexis Leskinen, Nakabachi, Kagari Shiina
+COMMUN: Nae Tennouji
+
+@ Fruits Basket | Fruits Basket
+MYTHIQUE: Tohru Honda, Yuki Sohma
+LEGENDAIRE: Kyo Sohma, Shigure Sohma
+EPIQUE: Akito Sohma, Hatori Sohma, Hatsuharu Sohma
+RARE: Momiji Sohma, Ayame Sohma, Kagura Sohma, Hiro Sohma, Kisa Sohma
+PEU COMMUN: Ritsu Sohma, Rin Sohma, Kureno Sohma, Arisa Uotani, Saki Hanajima
+COMMUN: Kyoko Honda, Kazuma Sohma, Machi Kuragi, Naohito Sohma, Kakeru Manabe, Kana Sohma
+
+@ Assassination Classroom | Ansatsu Kyoushitsu
+MYTHIQUE: Koro-sensei, Nagisa Shiota, Karma Akabane
+LEGENDAIRE: Kaede Kayano, Yukiko Kanzaki, Irina Jelavic, Tadaomi Karasuma
+EPIQUE: Itona Horibe, Ritsu, Yuma Isogai, Taiga Okajima, Hinata Okano, Ryunosuke Chiba
+RARE: Rio Nakamura, Manami Okuda, Rinka Hayami, Toka Yada, Tomohito Sugino, Yuzuki Fuwa, Megu Kataoka, Hiroto Maehara, Ryoma Terasaka
+PEU COMMUN: Kirara Hazama, Sumire Hara, Gakushu Asano, Gakuho Asano, Takaoka, Lovro Brovski, Gastro, Smog, Grip
+COMMUN: Yanagisawa, Hiromi Shiota, Reaper, Muramatsu Takuya, Yoshida Taisei, Mimura Kotaro, Kimura Masayoshi, Takebayashi Koutarou
+
+@ Blue Lock | Blue Lock
+MYTHIQUE: Yoichi Isagi, Meguru Bachira
+LEGENDAIRE: Seishiro Nagi, Rin Itoshi, Sae Itoshi
+EPIQUE: Reo Mikage, Ryusei Shidou, Shoei Barou, Hyoma Chigiri
+RARE: Rensuke Kunigami, Jinpachi Ego, Anri Teieri, Michael Kaiser, Alexis Ness, Noel Noa, Hiori Yo
+PEU COMMUN: Zantetsu Tsurugi, Gin Gagamaru, Jingo Raichi, Wataru Kuon, Jyubei Aryu, Eita Otoya, Gurimu Igarashi
+COMMUN: Ikki Niko, Lorenzo, Marc Snuffy, Shuugo Sendou, Tabito Karasu, Ranze Kurona, Iemon Okuhito
+
+@ Overlord | Overlord
+MYTHIQUE: Ainz Ooal Gown, Albedo, Shalltear Bloodfallen
+LEGENDAIRE: Demiurge, Cocytus, Aura Bella Fiora
+EPIQUE: Mare Bello Fiore, Sebas Tian, Narberal Gamma, Entoma Vasilissa Zeta, Solution Epsilon, Lupusregina Beta
+RARE: CZ2128 Delta, Yuri Alpha, Victim, Gazef Stronoff, Climb, Brain Unglaus, Renner Theiere Chardelon Ryle Vaiself, Jircniv Rune Farlord El-Nix
+PEU COMMUN: Clementine, Evileye, Lakyus Alvein Dale Aindra, Tia, Tina, Gagaran, Neia Baraja
+COMMUN: Zesshi Zetsumei, Hamsuke, Nfirea Bareare, Enri Emmot, Nemu Emmot, Zaryusu Shasha, Gentle, Ludmila
+
+@ Moi, quand je me réincarne en Slime | Tensei Shitara Slime Datta Ken | that-time-i-got-reincarnated-as-a-slime
+MYTHIQUE: Rimuru Tempest, Veldora Tempest, Shion, Benimaru
+LEGENDAIRE: Diablo, Milim Nava, Ranga, Gobta
+EPIQUE: Shuna, Souei, Hakurou, Gabiru, Hinata Sakaguchi, Guy Crimson, Ramiris
+RARE: Carrera, Testarossa, Ultima, Rigurd, Kaijin, Clayman, Luminus Valentine, Leon Cromwell, Velzard, Gazel Dwargo
+PEU COMMUN: Treyni, Gelmud, Kurobe, Vesta, Geld, Rigur, Shizue Izawa, Albis, Suphia
+COMMUN: Phobio, Zegion, Soka, Yuuki Kagurazaka, Mjurran, Dino, Dagruel, Mizari
+
+@ Mob Psycho 100 | Mob Psycho 100
+MYTHIQUE: Shigeo Kageyama, Arataka Reigen
+LEGENDAIRE: Ritsu Kageyama, Teruki Hanazawa
+EPIQUE: Dimple, Tome Kurata, Tsubomi Takane
+RARE: Katsuya Serizawa, Toichiro Suzuki, Koyama, Sho Suzuki
+PEU COMMUN: Musashi Goda, Ichi Mezato, Minori Asagiri, Keiji Mogami
+COMMUN: Sakurai, Matsuo, Shimazaki
+
+@ Vinland Saga | Vinland Saga
+MYTHIQUE: Thorfinn, Askeladd
+LEGENDAIRE: Thorkell, Canute
+EPIQUE: Einar, Thors, Bjorn, Floki
+RARE: Snake, Ylva, Leif Ericson, Hild, Sven, Sverkel
+PEU COMMUN: Harald, Willibald, Gardar, Ketil, Arneis, Garm
+COMMUN: Helga, Torgrim, Gudrid, Ragnar, Olmar, Thorgil, Gorm
+
+@ Frieren | Sousou no Frieren
+MYTHIQUE: Frieren, Fern, Stark
+LEGENDAIRE: Himmel, Heiter, Eisen
+EPIQUE: Sein, Flamme, Serie, Aura, Lugner
+RARE: Linie, Draht, Lawine, Denken, Kanne, Laufen, Ubel
+PEU COMMUN: Land, Qual, Wirbel, Methode, Edel, Lernen, Sense
+COMMUN: Genau, Kraft, Stille, Macht, Revolte, Falsch, Grausam, Voll
+
+@ KonoSuba | Kono Subarashii Sekai ni Shukufuku wo!
+MYTHIQUE: Kazuma Satou, Aqua
+LEGENDAIRE: Megumin, Darkness
+EPIQUE: Wiz, Yunyun, Vanir, Eris
+RARE: Chris, Komekko, Iris, Sena, Verdia
+PEU COMMUN: Mitsurugi Kyouya, Luna, Dust, Keith
+COMMUN: Lia, Taylor, Sylvia, Hans, Wolbach, Arue
+
+@ The Promised Neverland | Yakusoku no Neverland
+MYTHIQUE: Emma, Norman
+LEGENDAIRE: Ray, Isabella, Krone
+EPIQUE: Gilda, Don, Anna, Conny, Phil
+RARE: Thoma, Lannion, Mujika, Sonju, Yugo, Lucas, Oliver
+PEU COMMUN: Cislo, Vincent, Barbara, Peter Ratri, Leslie, Sylvie, Mr. Minerva
+COMMUN: Violet, Bayon, Rossi, Nat, Alicia, Zazie, Jemima
+
+@ Toradora! | Toradora!
+MYTHIQUE: Ryuuji Takasu
+LEGENDAIRE: Taiga Aisaka
+EPIQUE: Minori Kushieda, Ami Kawashima
+RARE: Yusaku Kitamura, Kouji Haruta, Sumire Kanou
+PEU COMMUN: Yasuko Takasu, Inko-chan, Yuri Koigakubo
+
+@ Kaguya-sama | Kaguya-sama wa Kokurasetai
+MYTHIQUE: Kaguya Shinomiya
+LEGENDAIRE: Miyuki Shirogane
+EPIQUE: Chika Fujiwara, Yu Ishigami
+RARE: Miko Iino, Ai Hayasaka, Kei Shirogane
+PEU COMMUN: Tsubame Koyasu, Maki Shijo, Nagisa Kashiwagi
+COMMUN: Erika Tsubasa, Karen Kashiwagi
+
+@ Oshi no Ko | Oshi no Ko
+MYTHIQUE: Aqua Hoshino
+LEGENDAIRE: Ruby Hoshino
+EPIQUE: Ai Hoshino, Kana Arima
+RARE: Akane Kurokawa, Mem-cho, Melt Narushima
+PEU COMMUN: Taishi Gotanda, Gorou Amemiya, Sarina Tendoji
+COMMUN: Frill Shiranui, Ichigo Saito, Miyako Saito, Kamiki Himekawa
+
+@ Dandadan | Dandadan
+MYTHIQUE: Momo Ayase
+LEGENDAIRE: Ken Takakura (Okarun)
+EPIQUE: Turbo Granny, Seiko Ayase
+RARE: Aira Shiratori, Jiji, Evil Eye
+PEU COMMUN: Serpo, Vamola, Kinta Sakata
+COMMUN: Acrobatic Silky, Flatwoods Monster
+
+@ Bocchi the Rock! | Bocchi the Rock!
+MYTHIQUE: Hitori Gotoh
+LEGENDAIRE: Nijika Ijichi
+EPIQUE: Ryo Yamada, Ikuyo Kita
+RARE: Seika Ijichi, Kikuri Hiroi
+PEU COMMUN: Futari Gotoh, Jimi Hendrix
+COMMUN: PA-san, Gotoh Michiko
+
+@ Fire Force | Enen no Shouboutai
+MYTHIQUE: Shinra Kusakabe, Arthur Boyle
+LEGENDAIRE: Maki Oze, Iris
+EPIQUE: Tamaki Kotatsu, Takehisa Hinawa, Vulcan Joseph
+RARE: Obi, Benimaru Shinmon, Sho Kusakabe, Princess Hibana
+PEU COMMUN: Leonard Burns, Joker, Haumea, Giovanni
+COMMUN: Charon, Licht, Woods, Konro Sagamore
+
+@ Kuroko's Basket | Kuroko no Basket | kuroko-no-basket
+MYTHIQUE: Tetsuya Kuroko, Taiga Kagami
+LEGENDAIRE: Daiki Aomine, Ryota Kise
+EPIQUE: Shintaro Midorima, Atsushi Murasakibara, Seijuro Akashi
+RARE: Kazunari Takao, Reo Mibuchi, Satsuki Momoi, Riko Aida
+PEU COMMUN: Junpei Hyuga, Teppei Kiyoshi, Shun Izuki, Shinji Koganei
+COMMUN: Mitobe, Tsuchida, Yukio Kasamatsu, Tatsuya Himuro, Shuzo Nijimura
+
+@ Fate/stay night | Fate/stay night
+MYTHIQUE: Shirou Emiya, Rin Tohsaka
+LEGENDAIRE: Saber, Archer
+EPIQUE: Sakura Matou, Illyasviel von Einzbern, Gilgamesh
+RARE: Lancer, Rider, Caster, Assassin
+PEU COMMUN: Berserker, Kirei Kotomine, Kiritsugu Emiya, Souichirou Kuzuki
+COMMUN: Shinji Matou, Zouken Matou, Taiga Fujimura, Issei Ryuudou, Bazett Fraga McRemitz
+
+@ Akame ga Kill | Akame ga Kill!
+MYTHIQUE: Akame, Tatsumi
+LEGENDAIRE: Leone, Mine
+EPIQUE: Lubbock, Sheele, Bulat
+RARE: Najenda, Esdeath, Wave, Kurome, Run
+PEU COMMUN: Seryu Ubiquitous, Bols, Dr. Stylish, Honest, Chelsea
+COMMUN: Susanoo, Syura, Ieyasu, Sayo
+
+@ Berserk | Berserk
+MYTHIQUE: Guts, Griffith
+LEGENDAIRE: Casca, Judeau
+EPIQUE: Pippin, Corkus, Rickert, Zodd
+RARE: Puck, Farnese, Serpico, Schierke, Isidro, Slan
+PEU COMMUN: Void, Ubik, Conrad, Skull Knight, Locus, Rakshas
+COMMUN: Silat, Irvine, Azan, Sonia, Luca
+
+@ Rurouni Kenshin | Rurouni Kenshin
+MYTHIQUE: Kenshin Himura
+LEGENDAIRE: Kaoru Kamiya, Sanosuke Sagara
+EPIQUE: Yahiko Myojin, Megumi Takani, Hajime Saito
+RARE: Aoshi Shinomori, Makoto Shishio, Soujirou Seta, Misao Makimachi
+PEU COMMUN: Seijuro Hiko, Okina, Yumi Komagata, Anji Yuukyuzan
+COMMUN: Cho Sawagejou, Kamatari, Jin-e Udo, Gohei Hiruma
+
+@ Yu Yu Hakusho | Yu Yu Hakusho
+MYTHIQUE: Yusuke Urameshi, Kazuma Kuwabara
+LEGENDAIRE: Kurama, Hiei
+EPIQUE: Genkai, Younger Toguro, Sakyo, Botan
+RARE: Koenma, Yukina, Keiko Yukimura, Karasu, Itsuki
+PEU COMMUN: Yomi, Mukuro, Raizen, Shishiwakamaru, Chu
+COMMUN: Jin, Suzuka, Rinku, Touya, Gouki, Hokushin
+
+@ Inuyasha | Inuyasha
+MYTHIQUE: Inuyasha, Kagome Higurashi
+LEGENDAIRE: Miroku, Sango
+EPIQUE: Shippo, Sesshomaru, Naraku, Kikyo
+RARE: Kirara, Kaede, Rin, Jaken, Koga
+PEU COMMUN: Kagura, Kanna, Hakudoshi, Myoga, Totosai
+COMMUN: Bankotsu, Jakotsu, Ayame, Hojo, Souta, Kohaku
+
+@ Sailor Moon | Bishoujo Senshi Sailor Moon
+MYTHIQUE: Usagi Tsukino, Ami Mizuno
+LEGENDAIRE: Rei Hino, Makoto Kino
+EPIQUE: Minako Aino, Mamoru Chiba, Chibiusa, Luna
+RARE: Artemis, Haruka Tenoh, Michiru Kaioh, Setsuna Meioh, Hotaru Tomoe
+PEU COMMUN: Seiya Kou, Queen Beryl, Nephrite, Jadeite
+COMMUN: Zoisite, Kunzite, Queen Serenity, Prince Demande, Galaxia, Chaos
+
+@ Cardcaptor Sakura | Cardcaptor Sakura
+MYTHIQUE: Sakura Kinomoto
+LEGENDAIRE: Syaoran Li, Tomoyo Daidouji
+EPIQUE: Kero, Yue, Touya Kinomoto
+RARE: Yukito Tsukishiro, Eriol Hiiragizawa, Meiling Rae, Fujitaka Kinomoto
+PEU COMMUN: Nadeshiko Kinomoto, Kaho Mizuki, Spinel Sun, Ruby Moon
+COMMUN: Rika Sasaki, Takashi Yamazaki, Chiharu Mihara, Naoko Yanagisawa
+
+@ Clannad | Clannad
+MYTHIQUE: Tomoya Okazaki
+LEGENDAIRE: Nagisa Furukawa
+EPIQUE: Kyou Fujibayashi, Ryou Fujibayashi
+RARE: Tomoyo Sakagami, Kotomi Ichinose, Fuko Ibuki, Youhei Sunohara
+PEU COMMUN: Akio Furukawa, Sanae Furukawa, Ushio Okazaki, Kouko Ibuki
+COMMUN: Mei Sunohara, Naoyuki Okazaki, Yukine Miyazawa, Misae Sagara
+
+@ Angel Beats! | Angel Beats!
+MYTHIQUE: Yuzuru Otonashi
+LEGENDAIRE: Kanade Tachibana, Yuri Nakamura
+EPIQUE: Hideki Hinata, Noda, TK
+RARE: Takamatsu, Matsushita, Fujimaki, Oyama
+PEU COMMUN: Shiina, Yui, Masami Iwasawa, Ayato Naoi
+COMMUN: Yusa, Chaa, Shiori Sekine, Hisako
+
+@ Madoka Magica | Mahou Shoujo Madoka Magica | puella-magi-madoka-magica
+MYTHIQUE: Madoka Kaname
+LEGENDAIRE: Homura Akemi
+EPIQUE: Sayaka Miki, Mami Tomoe
+RARE: Kyoko Sakura, Kyubey, Hitomi Shizuki
+PEU COMMUN: Kyosuke Kamijo, Junko Kaname, Tatsuya Kaname
+COMMUN: Nagisa Momoe, Oriko Mikuni, Kirika Kure, Walpurgisnacht
+
+@ Trigun | Trigun
+MYTHIQUE: Vash the Stampede, Nicholas D. Wolfwood
+LEGENDAIRE: Meryl Stryfe, Milly Thompson
+EPIQUE: Legato Bluesummers, Knives Millions, Rem Saverem
+RARE: Zazie the Beast, Monev the Gale, Dominique the Cyclops, Hoppered the Gauntlet
+PEU COMMUN: Midvalley the Hornfreak, Livio the Double Fang, Elendira the Crimson Nail, Rai-Dei the Blade
+COMMUN: Chapel the Evergreen, Neon, Kuroneko
+
+@ Magi | Magi: The Labyrinth of Magic
+MYTHIQUE: Aladdin, Alibaba Saluja
+LEGENDAIRE: Morgiana, Judar
+EPIQUE: Kouen Ren, Sinbad, Hakuryuu Ren
+RARE: Kougyoku Ren, Ja'far, Ugo, Sharrkan, Masrur
+PEU COMMUN: Spartos, Yamraiha, Pisti, Drakon, Hinahoho
+COMMUN: Rurumu, Titus Alexius, Solomon, Arba
+
+@ Mashle | Mashle
+MYTHIQUE: Mash Burnedead
+LEGENDAIRE: Lance Crown
+EPIQUE: Dot Barrett, Finn Ames
+RARE: Lemon Irvine, Margarette Macaron
+PEU COMMUN: Abel Walker, Rayne Ames
+COMMUN: Orter Madl, Innocent Zero, Wahlberg Baigan
+
+@ Solo Leveling | Ore dake Level Up na Ken
+MYTHIQUE: Sung Jinwoo, Cha Hae-In
+LEGENDAIRE: Go Gunhee, Baek Yoonho
+EPIQUE: Choi Jong-In, Thomas Andre, Ryuji Goto
+RARE: Yoo Jinho, Sung Jinah, Park Heejin, Hwang Dongsuk, Igris
+PEU COMMUN: Beru, Tusk, Kaisel, Esil, Iron
+COMMUN: Antares, Ashborn, Liu Zhigang, Kim Chul, Woo Jinchul
+
+@ Noragami | Noragami
+MYTHIQUE: Yato
+LEGENDAIRE: Hiyori Iki
+EPIQUE: Yukine, Kofuku
+RARE: Daikoku, Bishamon, Kazuma
+PEU COMMUN: Tomone, Nora, Ebisu
+COMMUN: Tenjin, Kugaha, Rabo
+
+@ Your Lie in April | Shigatsu wa Kimi no Uso
+MYTHIQUE: Kousei Arima
+LEGENDAIRE: Kaori Miyazono
+EPIQUE: Tsubaki Sawabe
+RARE: Ryota Watari, Emi Igawa
+PEU COMMUN: Takeshi Aiza, Nagi Aiza
+COMMUN: Hiroko Seto, Saki Arima
+
+@ Barakamon | Barakamon
+MYTHIQUE: Seishu Handa
+LEGENDAIRE: Naru Kotoishi
+EPIQUE: Hiroshi Kido
+RARE: Tamako Arai, Takao Kawafuji
+PEU COMMUN: Hayashi Yoshino, Miwa Tamako
+COMMUN: Hina Kubota
+
+@ Wotakoi | Wotaku ni Koi wa Muzukashii
+MYTHIQUE: Narumi Momose
+LEGENDAIRE: Hirotaka Nifuji
+EPIQUE: Hanako Koyanagi
+RARE: Tarou Kabakura
+
+@ Space Dandy | Space Dandy
+MYTHIQUE: Dandy
+LEGENDAIRE: QT
+EPIQUE: Meow
+RARE: Scarlet, Dr. Gel
+PEU COMMUN: Admiral Perry, Honey
+COMMUN: Bee, Toaster
+
+@ Gurren Lagann | Tengen Toppa Gurren Lagann
+MYTHIQUE: Simon
+LEGENDAIRE: Kamina, Yoko Littner
+EPIQUE: Nia Teppelin, Viral, Rossiu Adai
+RARE: Leeron, Kittan Bachika, Boota, Lordgenome
+PEU COMMUN: Anti-Spiral, Dayakka, Gimmy, Darry
+COMMUN: Zorthy, Cytomander, Guame
+
+@ Hell's Paradise | Jigokuraku
+MYTHIQUE: Gabimaru
+LEGENDAIRE: Yuzuriha
+EPIQUE: Sagiri Yamada Asaemon, Tenza
+RARE: Nurugai, Tao, Mei
+PEU COMMUN: Gantetsusai, Shion, Rien
+COMMUN: Ju Fu, Hoko, Zhu Jin, Chobei, Vajra
+</script>
+<script>
+'use strict';
+/* ================= OUTILS ================= */
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=new Intl.NumberFormat('fr-FR'), N=n=>nf.format(n), wait=ms=>new Promise(r=>setTimeout(r,ms));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), pl=(n,s,p)=>N(n)+' '+(n>1?(p||s+'s'):s);
+const LS={get(k,d){try{return JSON.parse(localStorage.getItem('kaelo.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('kaelo.'+k,JSON.stringify(v))}catch{}}};
+const strip=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const slug=s=>strip(s).toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const rnd=()=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]/2**32};
+const seeded=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/2**32};
+const coin='<svg class="coin"><use href="#coin"/></svg>', REDUCED=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const ICO={boost:'<path d="M6 3h12v18H6zM6 7h12M6 18h12"/><path d="m13 9.5-3 3.8h3.4L11 16"/>',coll:'<rect x="3" y="6" width="11" height="15" rx="2"/><path d="m9 3 9.5 2.4a2 2 0 0 1 1.4 2.4L17.5 17"/>',shop:'<path d="M4 9h16l-1 11H5zM8 9V7a4 4 0 0 1 8 0v2"/>',mkt:'<path d="M4 8h14l-4-4M20 16H6l4 4"/>',quest:'<path d="M12 3l2.6 5.6 6 .7-4.4 4.1 1.2 6L12 16.4 6.600 19.400l1.200-6L3.400 9.300l6-.7z"/>',x:'<path d="M5 5l14 14M19 5 5 19"/>',recy:'<path d="M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5"/>',back:'<path d="M15 5l-7 7 7 7"/>'};
+const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICO[n]}</svg>`;
+
+/* ================= CARTES ================= */
+const RAR=[['Mythique','MYTHIQUE','--r0'],['Légendaire','LEGENDAIRE','--r1'],['Épique','EPIQUE','--r2'],['Rare','RARE','--r3'],['Peu commun','PEU COMMUN','--r4'],['Commun','COMMUN','--r5']].map(([n,k,c],i)=>({n,k,c:`var(${c})`,i}));
+const rarOf=s=>{s=strip(s).toUpperCase().replace(/_/g,' ').trim();return RAR.findIndex(r=>r.k===s)};
+// clé courte et stable (8 caractères) dérivée de l'id : c'est elle qui est sauvegardée
+function hashKey(s){let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^a>>>16,2246822507)^Math.imul(b^b>>>13,3266489909);b=Math.imul(b^b>>>16,2246822507)^Math.imul(a^a>>>13,3266489909);return((4294967296*(2097151&b)+(a>>>0))%2821109907456).toString(36).padStart(8,'0')}
+const wordKey=s=>slug(s).split('-').sort().join(' '), noPar=s=>s.replace(/\s*\(.*?\)\s*/g,' ').trim();
+/* Lit le format compact (@ Titre | recherche AniList | slug) ET le format brut des fichiers .txt */
+function parseCards(txt){const L=[];let cur=null,ri=-1,prev='';
+ const start=(name,search,sl)=>{const s=sl||slug(name);cur=L.find(a=>a.slug===s);if(!cur)L.push(cur={slug:s,name,search:search||name,cards:[],_:{}});ri=-1};
+ const add=n=>{n=n.trim();if(!n||ri<0||!cur)return;const k=wordKey(n),b=wordKey(noPar(n)),par=/\(/.test(n);
+  const d=cur._[k]||cur.cards.find(c=>/\(/.test(c.name)!==par&&wordKey(noPar(c.name))===b);
+  if(d){if(ri<d.r){d.r=ri;d.name=n}return} // doublon : rareté la plus haute, mais l'id d'origine ne change jamais
+  const id=cur.slug+'-'+slug(n);cur.cards.push(cur._[k]={id,k:hashKey(id),name:n,r:ri,an:cur})};
+ for(let l of txt.split(/\r?\n/)){l=l.trim();const p=prev;prev=l;let m;if(!l||/^=+$/.test(l))continue;
+  if(l[0]==='@'){const [n,s,g]=l.slice(1).split('|').map(x=>x.trim());start(n,s,g);continue}
+  if(/^=+$/.test(p)&&rarOf(l.split(':')[0])<0){if(/^(COLLECTION|LES AUTRES)/i.test(l)){cur=null;continue}const n=l.replace(/\s*\((objectif|réel).*$/i,'');start(n===n.toUpperCase()?n.toLowerCase().replace(/(^|[\s\-(])\S/g,c=>c.toUpperCase()):n);continue}
+  if(m=l.match(/^---\s*(.+?)\s*---$/)){ri=rarOf(m[1]);continue}
+  if((m=l.match(/^([^:]+):\s*(.*)$/))&&rarOf(m[1])>=0){ri=rarOf(m[1]);if(!/^\(aucun/i.test(m[2]))m[2].split(',').forEach(add);ri=-1;continue}
+  if(l[0]!=='(')add(l)}
+ return L}
+const ANIMES=parseCards($('#cartes').textContent), CARDS=[], BYK={}, POOL=RAR.map(()=>[]);
+ANIMES.forEach(a=>{a.cards.sort((x,y)=>x.r-y.r);a.cards.forEach((c,i)=>{c.no=i+1;if(BYK[c.k])console.error('Collision de clé',c.id,BYK[c.k].id);BYK[c.k]=c;CARDS.push(c);POOL[c.r].push(c);c.s=slug(c.name+' '+a.name).replace(/-/g,' ')})});
+const price=c=>CONFIG.PRIX_REF[c.r], recyV=(c,n=1)=>Math.floor(price(c)*CONFIG.RECYCLE_RATIO+1e-9)*n;
+
+/* motif abstrait de chaque animé (visuel de secours), tiré de son nom */
+function pattern(a){if(a.pat)return a.pat;const h=parseInt(hashKey(a.slug),36),t=h%8,P=['<path d="M0 30a30 30 0 0 1 60 0M10 30a20 20 0 0 1 40 0M20 30a10 10 0 0 1 20 0M-30 60a30 30 0 0 1 60 0M-20 60a20 20 0 0 1 40 0M30 60a30 30 0 0 1 60 0M40 60a20 20 0 0 1 40 0"/>','<path d="M30 2 56 17v26L30 58 4 43V17zM30 16l14 8v14l-14 8-14-8V24z"/>','<path d="M0 15 15 0 30 15 45 0 60 15M0 35l15-15 15 15 15-15 15 15M0 55l15-15 15 15 15-15 15 15"/>','<path d="M30 0v60M0 30h60M9 9l42 42M51 9 9 51"/><circle cx="30" cy="30" r="9"/>','<path d="M0 60 60 0M-15 45 45-15M15 75 75 15M0 30 30 0M30 60l30-30"/>','<circle cx="30" cy="30" r="24"/><circle cx="30" cy="30" r="15"/><circle cx="30" cy="30" r="5"/>','<path d="M30 4 36 24 56 30 36 36 30 56 24 36 4 30 24 24z"/>','<path d="M0 20q15-16 30 0t30 0M0 40q15-16 30 0t30 0M0 60q15-16 30 0t30 0"/>'];
+ return a.pat=`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='60' height='60' fill='none' stroke='#fff' stroke-width='2'>${P[t]}</svg>`).replace(/'/g,'%27')}")`}
+const initials=n=>{const w=noPar(n).replace(/[^\p{L}\p{N}\s.-]/gu,'').split(/[\s.-]+/).filter(x=>x.length);return((w[0]||'?')[0]+(w.length>1?w[w.length-1][0]:(w[0]||'')[1]||'')).toUpperCase()};
+const shards=r=>'<i class="shard"></i>'.repeat(6-r);
+const FXL='<i class="spin"></i><i class="holo"></i><i class="glare"></i>'; // calques lourds, ajoutés seulement à la carte active
+function cardH(c,o={}){return `<${o.tag||'button'} class="card r${c.r} ${o.cls||''}" data-k="${c.k}" ${o.act?`data-act="${o.act}"`:''} aria-label="${esc(c.name)}, ${esc(c.an.name)}, ${RAR[c.r].n}${o.q?', '+o.q+' ex.':''}"><span class="ci"><i class="cf">${o.cls==='on'?FXL:''}<i class="art"${o.img===false?'':' data-img'} style='--pat:${pattern(c.an)}'><i class="ini">${esc(initials(c.name))}</i></i><i class="scr"></i></i><i class="gem"><i style="--n:${6-c.r}"></i></i>${o.q>1?`<i class="qty num">×${o.q}</i>`:''}<span class="meta"><b>${esc(c.name)}</b><em><span class="ell">${esc(c.an.name)}</span><span class="num">${c.no}/${c.an.cards.length}</span></em></span></span></${o.tag||'button'}>`}
+const BACK=`<div class="back"><svg viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#9d8bff" stroke-width=".5" opacity=".55"><rect x="5" y="5" width="90" height="130" rx="4"/><rect x="7.500" y="7.500" width="85" height="125" rx="3"/>${[...Array(12)].map((_,i)=>`<path d="M50 70 ${50+75*Math.cos(i*Math.PI/6)} ${70+75*Math.sin(i*Math.PI/6)}"/>`).join('')}<path d="M50 24 84 70 50 116 16 70zM50 34 76 70 50 106 24 70z"/></g><use href="#mark" x="27" y="42" width="46" height="46"/><text x="50" y="103" text-anchor="middle" font-family="Chakra Petch,sans-serif" font-weight="700" font-size="11" letter-spacing="2" fill="#e9e5ff">${esc(GAME_NAME.toUpperCase())}</text></svg></div>`;
+
+/* ================= BASE DE DONNÉES =================
+   Même interface pour les deux modes : get, on, query, update (écriture atomique multi-chemins) */
+const TS={'.sv':'timestamp'};let offset=0;const now=()=>Date.now()+offset;
+const pushId=()=>{const A='-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz';let t=Math.floor(now()),s='';for(let i=0;i<8;i++){s=A[t%64]+s;t=Math.floor(t/64)}for(let i=0;i<12;i++)s+=A[rnd()*64|0];return s};
+class LocalDB{ // mode démo : tout reste dans ce navigateur
+ constructor(){this.demo=true;this.t=LS.get('demo',{});this.L=[]}
+ g(p){return p.split('/').reduce((o,k)=>o==null?null:o[k],this.t)??null}
+ async get(p){return structuredClone(this.g(p))}
+ async query(p,o){let e=Object.entries(this.g(p)||{});if(o.eq!==undefined)e=e.filter(([,v])=>v[o.by]===o.eq);e.sort((a,b)=>a[1][o.by]>b[1][o.by]?1:-1);if(o.last)e=e.slice(-o.last);return structuredClone(Object.fromEntries(e))}
+ on(p,cb,o){const l={p,f:async()=>cb(o?await this.query(p,o):await this.get(p))};this.L.push(l);l.f();return()=>{this.L=this.L.filter(x=>x!==l)}}
+ async update(u){const T=Date.now(),fix=v=>v&&v['.sv']?T:v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,fix(x)])):v;
+  for(const [p,v] of Object.entries(u)){const a=p.split('/'),l=a.pop();let o=this.t;for(const k of a)o=o[k]??={};if(v===null)delete o[l];else o[l]=fix(v)}
+  LS.set('demo',this.t);for(const l of [...this.L])if(Object.keys(u).some(p=>(p+'/').startsWith(l.p+'/')||(l.p+'/').startsWith(p+'/')))await l.f()}
+}
+class FireDB{
+ constructor(d){this.d=d;d.ref('.info/serverTimeOffset').on('value',s=>offset=s.val()||0)}
+ r(p,o){let r=this.d.ref(p);if(o){r=r.orderByChild(o.by);if(o.eq!==undefined)r=r.equalTo(o.eq);if(o.last)r=r.limitToLast(o.last)}return r}
+ async get(p){return(await this.r(p).once('value')).val()}
+ async query(p,o){return(await this.r(p,o).once('value')).val()||{}}
+ on(p,cb,o){const r=this.r(p,o),f=r.on('value',s=>cb(s.val()),e=>console.warn(p,e.message));return()=>r.off('value',f)}
+ update(u){return this.d.ref().update(u)}
+}
+const loadJS=s=>new Promise((ok,ko)=>{const e=document.createElement('script');e.src=s;e.onload=ok;e.onerror=()=>ko(Error('Impossible de charger Firebase. Vérifie ta connexion.'));document.head.append(e)});
+let db,fa=null,uid=null,me=null,isAdmin=false,ready=false;
+
+/* ================= LOGIQUE DE JEU ================= */
+const DAY=864e5,BMS=CONFIG.BOOSTER_MINUTES*6e4,BMAX=CONFIG.BOOSTER_STOCK_MAX;
+const PF=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',hour12:false,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+function paris(){const p=Object.fromEntries(PF.formatToParts(new Date(now())).map(x=>[x.type,+x.value]));return{d:Date.UTC(p.year,p.month-1,p.day)/DAY,left:DAY-((p.hour%24)*3600+p.minute*60+p.second)*1e3}}
+const today=()=>paris().d, week=()=>Math.floor((today()+3)/7);
+const stock=()=>{if(!me)return{n:0,left:0};const e=now()-me.a,n=clamp(Math.floor(e/BMS),0,BMAX);return{n,left:n>=BMAX?0:BMS-(((e%BMS)+BMS)%BMS)}};
+const qty=k=>me?.cards?.[k]||0, seen=k=>me?.cards?.[k]!==undefined, owned=()=>CARDS.filter(c=>qty(c.k)>0);
+const dupes=()=>CARDS.filter(c=>qty(c.k)>1);
+
+const DQ={c:{t:'Se connecter',g:1,f:'c',p:40},o3:{t:'Ouvrir 3 boosters',g:3,f:'o',p:80},o5:{t:'Ouvrir 5 boosters',g:5,f:'o',p:100},o8:{t:'Ouvrir 8 boosters',g:8,f:'o',p:120},r1:{t:'Obtenir 1 carte Rare ou mieux',g:1,f:'r',p:70},r5:{t:'Obtenir 5 cartes Rare ou mieux',g:5,f:'r',p:110},y5:{t:'Recycler 5 doublons',g:5,f:'y',p:100},l1:{t:'Mettre 1 carte en vente',g:1,f:'l',p:80},e1:{t:'Proposer 1 échange',g:1,f:'e',p:80},b1:{t:'Acheter 1 carte (boutique ou marché)',g:1,f:'b',p:80}};
+const WQ={o40:{t:'Ouvrir 40 boosters',g:40,f:'o',p:500},r30:{t:'Obtenir 30 cartes Rare ou mieux',g:30,f:'r',p:450},y40:{t:'Recycler 40 doublons',g:40,f:'y',p:400},p10:{t:'Obtenir 10 cartes Épique ou mieux',g:10,f:'p',p:450},v2:{t:'Vendre 2 cartes sur le marché',g:2,f:'v',p:450},f1:{t:'Conclure 1 échange',g:1,f:'f',p:400},b3:{t:'Acheter 3 cartes',g:3,f:'b',p:400}};
+const D_POOL=[['c'],['o3','o5','o8','r1','r5'],['y5','l1','e1','b1']], W_POOL=[['o40'],['r30','y40','p10'],['v2','f1','b3']];
+const stat=f=>me?.s?.[f]||0;
+const best=()=>{let m=0;for(const a of ANIMES)m=Math.max(m,a.cards.reduce((s,c)=>s+(qty(c.k)>0),0)/a.cards.length);return Math.floor(m*100)};
+const ACH=[['own50','Posséder 50 cartes différentes',50,'own',150],['own250','Posséder 250 cartes différentes',250,'own',400],['own1000','Posséder 1 000 cartes différentes',1000,'own',1500],['own2000','Posséder 2 000 cartes différentes',2000,'own',3000],['op10','Ouvrir 10 boosters',10,'o',100],['op100','Ouvrir 100 boosters',100,'o',800],['op500','Ouvrir 500 boosters',500,'o',2500],['my1','Obtenir une Mythique',1,'m',300],['my10','Obtenir 10 Mythiques',10,'m',1000],['my50','Obtenir 50 Mythiques',50,'m',3000],['an50','Compléter 50 % d’un animé',50,'best',500],['an100','Compléter 100 % d’un animé',100,'best',2500],['rec100','Recycler 100 doublons',100,'y',400],['sell10','Vendre 10 cartes',10,'v',800],['tr5','Conclure 5 échanges',5,'f',800]].map(([id,t,g,f,p])=>({id:'a_'+id,t,g,f,p}));
+function quests(){const d=today(),w=week(),q=me.q||{},R=seeded(d*7919),S=seeded(w*104729),out={d:[],w:[],a:[]};
+ D_POOL.forEach((l,i)=>{const x=DQ[l[R()*l.length|0]],v=x.f==='c'?1:q.d===d?q['d'+x.f]||0:0;out.d.push({...x,v,k:'d'+i,cl:d,got:me.claims?.['d'+i]===d})});
+ W_POOL.forEach((l,i)=>{const x=WQ[l[S()*l.length|0]],v=q.w===w?q['w'+x.f]||0:0;out.w.push({...x,v,k:'w'+i,cl:w,got:me.claims?.['w'+i]===w})});
+ const o=owned().length,b=best();out.a=ACH.map(x=>({...x,k:x.id,cl:1,v:x.f==='own'?o:x.f==='best'?b:stat(x.f),got:!!me.claims?.[x.id]}));return out}
+const claimable=()=>{const q=quests();return[...q.d,...q.w,...q.a].filter(x=>!x.got&&x.v>=x.g)};
+
+/* écritures : une seule à la fois, chacune décrite par « op », que les règles Firebase vérifient */
+let chain=Promise.resolve();
+const U=p=>`users/${uid}/${p}`;
+function tx(fn){const run=async()=>{const u=fn();if(!u)return false;await db.update(u);return true};const p=chain.then(run,run);chain=p.catch(()=>{});return p}
+function bump(u,inc){const d=today(),w=week(),q={...me.q},s={...me.s};
+ if(q.d!==d){for(const k in q)if(k[0]==='d')delete q[k];q.d=d}if(q.w!==w){for(const k in q)if(k[0]==='w')delete q[k];q.w=w}
+ for(const [k,n] of Object.entries(inc))if(n){q['d'+k]=(q['d'+k]||0)+n;q['w'+k]=(q['w'+k]||0)+n;s[k]=(s[k]||0)+n}
+ u[U('q')]=q;u[U('s')]=s;return u}
+const hist=(u,o)=>{u[`hist/${uid}/${pushId()}`]={...o,t:TS};return u};
+function draw(){const n=CONFIG.CARTES_PAR_BOOSTER,out=[];for(let i=0;i<n;i++){let x=rnd()*100,r=0;while(r<5&&x>=CONFIG.TAUX[r])x-=CONFIG.TAUX[r++];while(!POOL[r].length)r=(r+1)%6;out.push(POOL[r][rnd()*POOL[r].length|0])}return out}
+async function openBooster(){let res;const ok=await tx(()=>{const s=stock(),free=s.n>0;if(!free&&!(me.x>0))return null;
+  const cs=draw(),u={},op={t:'o'},add={};res=cs.map((c,i)=>{const isNew=!seen(c.k)&&!add[c.k];add[c.k]=(add[c.k]||0)+1;op['c'+i]=c.k;return{c,isNew}});
+  if(free)u[U('a')]=Math.max(me.a+BMS,Math.ceil(now())-(BMAX-1)*BMS);else u[U('x')]=me.x-1;
+  for(const k in add)u[U('cards/'+k)]=qty(k)+add[k];u[U('op')]=op;
+  const ct=f=>cs.filter(f).length;return bump(u,{o:1,r:ct(c=>c.r<=3),p:ct(c=>c.r<=2),m:ct(c=>c.r===0)})});return ok?res:null}
+const T={
+ buyPacks:n=>tx(()=>{const v=n*CONFIG.BOOSTER_PRIX;if(me.c<v)return null;return{[U('c')]:me.c-v,[U('x')]:(me.x||0)+n,[U('op')]:{t:'bb',n,v:-v}}}),
+ shop:(c,i)=>tx(()=>{const v=price(c)*CONFIG.BOUTIQUE_MULT,d=today();if(me.c<v||me.claims?.['s'+i]===d)return null;return bump({[U('c')]:me.c-v,[U('cards/'+c.k)]:qty(c.k)+1,[U('claims/s'+i)]:d,[U('op')]:{t:'sc',k:c.k,m:'s'+i,v:-v}},{b:1})}),
+ recycle:(c,n)=>tx(()=>{n=Math.min(n,qty(c.k)-1);if(n<1)return null;const v=recyV(c,n);return bump({[U('c')]:me.c+v,[U('cards/'+c.k)]:qty(c.k)-n,[U('op')]:{t:'r',k:c.k,n,v}},{y:n})}),
+ claim:q=>tx(()=>me.claims?.[q.k]===q.cl?null:{[U('c')]:me.c+q.p,[U('claims/'+q.k)]:q.cl,[U('op')]:{t:'q',k:q.k,v:q.p}}),
+ list:(c,p)=>tx(()=>{if(qty(c.k)<1)return null;const id=pushId();return bump({[`market/${id}`]:{s:uid,n:me.n,k:c.k,p,t:TS},[U('cards/'+c.k)]:qty(c.k)-1,[U('op')]:{t:'l',k:c.k,m:id}},{l:1})}),
+ unlist:(id,l)=>tx(()=>({[`market/${id}`]:null,[U('cards/'+l.k)]:qty(l.k)+1,[U('op')]:{t:'ul',k:l.k,m:id}})),
+ buy:(id,l)=>tx(()=>{if(me.c<l.p)return null;const n=Math.floor(l.p*(1-CONFIG.COMMISSION)+1e-6);return hist(bump({[`market/${id}`]:null,[`mail/${l.s}/${id}`]:{t:'s',k:l.k,n,b:me.n,d:TS},[U('c')]:me.c-l.p,[U('cards/'+l.k)]:qty(l.k)+1,[U('op')]:{t:'b',k:l.k,m:id,v:-l.p}},{b:1}),{e:'b',k:l.k,n:l.p,w:l.n})}),
+ collect:(id,m)=>tx(()=>{const u={[`mail/${uid}/${id}`]:null,[U('c')]:me.c+m.n,[U('op')]:{t:'g',m:id,v:m.n}};return hist(m.t==='s'?bump(u,{v:1}):u,m.t==='s'?{e:'v',k:m.k,n:m.n,w:m.b||'?'}:{e:'g',n:m.n})}),
+ propose:(to,tn,g,w)=>tx(()=>{if(g.some(k=>qty(k)<1))return null;const id=pushId(),u={[`trades/${id}`]:{f:uid,fn:me.n,to,tn,st:'p',t:TS,g:{...g},w:{...w}},[U('op')]:{t:'tp',m:id}};g.forEach(k=>u[U('cards/'+k)]=qty(k)-1);return bump(u,{e:1})}),
+ answer:(id,t,yes)=>tx(()=>{if(!yes)return{[`trades/${id}/st`]:'r'};const g=Object.values(t.g),w=Object.values(t.w);if(w.some(k=>qty(k)<1))return null;const u={[`trades/${id}/st`]:'a',[U('op')]:{t:'ta',m:id}};g.forEach(k=>u[U('cards/'+k)]=qty(k)+1);w.forEach(k=>u[U('cards/'+k)]=qty(k)-1);return hist(bump(u,{f:1}),{e:'t',g:g.join(','),w:w.join(','),n:0,p:t.fn})}),
+ closeTrade:(id,t)=>tx(()=>{const done=t.st==='a',u={[`trades/${id}`]:null,[U('op')]:{t:done?'td':'tc',m:id}};const get=Object.values(done?t.w:t.g);get.forEach(k=>u[U('cards/'+k)]=qty(k)+1);return done?hist(bump(u,{f:1}),{e:'t',g:get.join(','),w:Object.values(t.g).join(','),n:0,p:t.tn}):u})
+};
+function shopCards(){const d=today(),R=seeded(d*31337);return CONFIG.BOUTIQUE_RARETES.map((r,i)=>{if(i===0&&d%4===0)r=0;const p=POOL[r];return p[R()*p.length|0]})}
+
+/* ================= IMAGES (AniList, puis Jikan/MyAnimeList) ================= */
+const PRE={a:'https://s4.anilist.co/file/anilistcdn/',j:'https://cdn.myanimelist.net/'};
+const imgC=LS.get('img',{}), shared={}, pend=new Map(), saveImg=(()=>{let t;return()=>{clearTimeout(t);t=setTimeout(()=>LS.set('img',imgC),800)}})();
+const packU=u=>{for(const k in PRE)if(u&&u.startsWith(PRE[k]))return k+':'+u.slice(PRE[k].length).split('?')[0];return null};
+const unpackU=s=>s&&s[1]===':'?PRE[s[0]]+s.slice(2):null;
+const toks=s=>slug(s).split('-').map(t=>t.replace(/ou|oo|oh$/g,'o').replace(/uu/g,'u').replace(/l/g,'r')).filter(Boolean);
+function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=c}return p[b.length]}
+/* score de correspondance : ordre des mots libre, accents ignorés, alias entre parenthèses, petites fautes */
+function match(name,cands){const mine=[noPar(name),...(name.match(/\(([^)]+)\)/g)||[]).map(x=>x.slice(1,-1))].map(toks);let bs=0;
+ for(const c of cands){const t=toks(c||'');if(!t.length)continue;const st=[...t].sort().join('');
+  mine.forEach((m,i)=>{if(!m.length)return;const sm=[...m].sort().join('');let s=0;if(sm===st)s=100;else if(sm.length>=6&&lev(sm,st)<=(sm.length>9?2:1))s=85;else if(m.every(x=>t.includes(x)))s=72;else if(m.length>1&&t.join('').length>=4&&t.every(x=>m.includes(x)))s=62;bs=Math.max(bs,s-(i?6:0))})}
+ return bs}
+let gqlAt=0;
+async function gql(query,variables){for(let i=0;i<3;i++){const w=gqlAt-Date.now();gqlAt=Math.max(Date.now(),gqlAt)+2100; // 30 requêtes/min : la limite actuelle d'AniList
+  if(w>0)await wait(w);try{const r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({query,variables})});
+   if(r.status===429){const s=+(r.headers.get('Retry-After')||60);gqlAt=Date.now()+s*1e3;continue}if(r.status===404)return null;if(!r.ok)throw Error(r.status);return(await r.json()).data}catch(e){gqlAt=Date.now()+15e3*(i+1)}}throw Error('AniList injoignable')}
+const names=n=>[n.name.full,...(n.name.alternative||[]),...(n.name.alternativeSpoiler||[])];
+const okImg=u=>u&&!/default\.(jpg|png)|questionmark/.test(u);
+function assign(list,nodes){for(const c of list){if(imgC[c.k]?.[1]===':')continue;let b=0,u=null;for(const n of nodes){const s=match(c.name,n.names);if(s>b&&okImg(n.img)){b=s;u=n.img}}if(b>=60)setImg(c,packU(u),true)}}
+function setImg(c,s,share){if(!s)return;imgC[c.k]=s;saveImg();const p=pend.get(c.k);if(p){pend.delete(c.k);p.ok(unpackU(s))}
+ if(share&&!db.demo&&!shared[c.an.slug]?.[c.k])db.update({[`img/${c.an.slug}/${c.k}`]:s}).catch(()=>{})}
+const left=l=>l.filter(c=>imgC[c.k]?.[1]!==':');
+async function byMedia(a,list,max=8){const F='characters(page:$p,perPage:25,sort:FAVOURITES_DESC){pageInfo{hasNextPage}nodes{name{full alternative alternativeSpoiler}image{large}}}';
+ for(let p=a.pg||1;p<=max&&left(list).length;p++){const d=await gql(`query($s:String,$p:Int){Media(search:$s,type:ANIME,sort:SEARCH_MATCH){${F}}}`,{s:a.search,p}),m=d?.Media;if(!m)break;a.nodes=(a.nodes||[]).concat(m.characters.nodes.map(n=>({names:names(n),img:n.image.large})));a.pg=p+1;assign(list,a.nodes);if(!m.characters.pageInfo.hasNextPage){a.pg=99;break}}
+ if(a.nodes)assign(list,a.nodes)}
+async function byName(list){for(let i=0;i<list.length;i+=5){const g=list.slice(i,i+5),q=g.map((c,j)=>`c${j}:Page(perPage:6){characters(search:${JSON.stringify(noPar(c.name))}){name{full alternative alternativeSpoiler}image{large}media(perPage:6){nodes{title{romaji english}}}}}`).join(' ');
+  const d=await gql(`{${q}}`);if(!d)continue;g.forEach((c,j)=>{const A=[c.an.search,c.an.name].map(x=>toks(x).filter(t=>t.length>2));
+   const ok=(d['c'+j]?.characters||[]).filter(n=>n.media.nodes.some(m=>[m.title.romaji,m.title.english].some(t=>{const s=toks(t||'');return A.some(a=>a.length&&a.filter(x=>s.includes(x)).length>=Math.ceil(a.length*.6))})));
+   assign([c],ok.map(n=>({names:names(n),img:n.image.large})))})}}
+async function byJikan(a,list){if(a.jk===undefined){a.jk=null;const J=async u=>{await wait(1100);const r=await fetch('https://api.jikan.moe/v4/'+u);if(!r.ok)throw Error(r.status);return(await r.json()).data};
+  const s=await J('anime?limit=1&q='+encodeURIComponent(a.search));if(s?.[0]){const l=await J(`anime/${s[0].mal_id}/characters`);a.jk=l.map(x=>({names:[x.character.name.replace(',','')],img:x.character.images?.jpg?.image_url}))}}if(a.jk)assign(list,a.jk)}
+let imgQ=[],imgT=0,imgBusy=false;
+async function resolveImgs(a,list,deep){ // un animé à la fois
+ if(!shared[a.slug]){shared[a.slug]=await db.get('img/'+a.slug).catch(()=>null)||{};for(const k in shared[a.slug])if(BYK[k])setImg(BYK[k],shared[a.slug][k])}
+ let l=left(list);if(!l.length)return;
+ try{if(a.nodes)assign(l,a.nodes);l=left(l);if(deep||l.length>=4)await byMedia(a,l,deep?20:4);if((l=left(l)).length)await byName(l);if((l=left(l)).length&&!deep&&(a.pg||1)<3)await byMedia(a,l,2)}catch(e){a.err=1}
+ if((l=left(l)).length)try{await byJikan(a,l)}catch(e){a.err=1}
+ for(const c of left(l)){if(!a.err)imgC[c.k]='!'+today();const p=pend.get(c.k);if(p){pend.delete(c.k);p.ok(null)}}a.err=0;saveImg()}
+async function pumpImgs(){if(imgBusy)return;imgBusy=true;while(imgQ.length){const a=imgQ[imgQ.length-1].an,l=imgQ.filter(c=>c.an===a);imgQ=imgQ.filter(c=>c.an!==a);await resolveImgs(a,l).catch(()=>{});for(const c of l){const p=pend.get(c.k);if(p){pend.delete(c.k);p.ok(null)}}}imgBusy=false}
+function getImg(c){const v=imgC[c.k];if(v?.[1]===':')return Promise.resolve(unpackU(v));if(v&&v[0]==='!'&&today()-v.slice(1)<7)return Promise.resolve(null);
+ let p=pend.get(c.k);if(!p){p={};p.p=new Promise(r=>p.ok=r);pend.set(c.k,p);imgQ.push(c);clearTimeout(imgT);imgT=setTimeout(pumpImgs,250)}return p.p}
+const imgIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){imgIO.unobserve(e.target);showImg(e.target)}}),{rootMargin:'250px'});
+async function showImg(el){const c=BYK[el.closest('.card').dataset.k];el.removeAttribute('data-img');const slow=setTimeout(()=>el.classList.add('wait'),60);const u=await getImg(c);
+ if(u&&el.isConnected){const i=new Image;i.alt='';i.decoding='async';i.referrerPolicy='no-referrer';i.src=u;try{await i.decode();el.append(i);requestAnimationFrame(()=>requestAnimationFrame(()=>i.classList.add('ok')))}catch{}}clearTimeout(slow);el.classList.remove('wait')}
+const watchImgs=r=>$$('.art[data-img]',r).forEach(e=>imgIO.observe(e));
+new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1&&(n.querySelector('.art[data-img]')))watchImgs(n)}).observe(document.body,{childList:true,subtree:true});
+
+/* ================= EFFETS ================= */
+let snd=LS.get('snd',true),skip=LS.get('skip',false),AC;
+function tone(f,d=.15,type='sine',v=.12,at=0,to){if(!snd)return;try{AC??=new(window.AudioContext||webkitAudioContext)();const t=AC.currentTime+at,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d+.02)}catch{}}
+const SFX={tap:()=>tone(520,.05,'sine',.04),flip:()=>tone(320,.12,'triangle',.09,0,620),tear:()=>{tone(180,.35,'sawtooth',.06,0,1400);tone(900,.4,'sine',.07,.1,1900)},coin:()=>{tone(1180,.09,'square',.035);tone(1760,.22,'square',.035,.07)},bad:()=>tone(200,.18,'triangle',.08,0,130),
+ win:r=>[[],[523,659,784,1046,1318],[523,659,880],[587,784]][r===0?1:r]?.forEach((f,i)=>tone(f,.5,'triangle',.1,i*.08)),myth:()=>{tone(70,1.1,'sawtooth',.07,0,260);[392,523,659,784,1046,1318,1568].forEach((f,i)=>tone(f,.9,'triangle',.09,1+i*.07))}};
+const vib=p=>{try{navigator.vibrate?.(p)}catch{}};
+const fxC=$('#fx'),fx=fxC.getContext('2d');let parts=[],fxOn=false;
+function burst(x,y,o={}){if(REDUCED)return;const n=Math.min(o.n||24,40-parts.length);for(let i=0;i<n;i++){const a=Math.random()*6.28,s=(o.s||7)*(.35+Math.random());parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-(o.up||0),l:1,d:.012+Math.random()*.014,c:o.c[i%o.c.length],z:3+Math.random()*5,r:Math.random()*6,g:o.g??.12,sq:o.sq})}if(!fxOn){fxOn=true;fxC.width=innerWidth;fxC.height=innerHeight;requestAnimationFrame(fxLoop)}}
+let fxT=0;function fxLoop(t){const k=clamp((t-fxT)/16.7,.5,3);fxT=t;fx.clearRect(0,0,fxC.width,fxC.height);parts=parts.filter(p=>(p.l-=p.d*k)>0);for(const p of parts){p.x+=p.vx*k;p.y+=p.vy*k;p.vy+=p.g*k;p.vx*=.98;p.r+=.12*k;fx.save();fx.globalAlpha=Math.min(1,p.l*1.6);fx.translate(p.x,p.y);fx.rotate(p.r);fx.fillStyle=p.c;if(p.sq)fx.fillRect(-p.z,-p.z*.5,p.z*2,p.z);else{const z=p.z*p.l;fx.beginPath();fx.moveTo(0,-z*1.8);fx.lineTo(z*.6,0);fx.lineTo(0,z*1.8);fx.lineTo(-z*.6,0);fx.fill()}fx.restore()}if(parts.length)requestAnimationFrame(fxLoop);else{fxOn=false;fx.clearRect(0,0,fxC.width,fxC.height)}}
+const HEX=['#ff3b5c','#ff9a2e','#a668ff','#3aa0ff','#34d67f','#c9d1e3'],RAIN=['#ff3b5c','#ffd23a','#4affa0','#3ac8ff','#b65cff','#ff4fd8'],GOLD=['#ffe9a8','#ffc857','#ff9d2e','#fff'];
+const mid=e=>{const r=e.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]};
+function flyCoins(from){if(REDUCED||!from)return;const [x,y]=Array.isArray(from)?from:mid(from),[X,Y]=mid($('#coins .coin'));for(let i=0;i<9;i++){const e=document.createElement('div');e.className='fly';e.innerHTML='<svg width="22" height="22"><use href="#coin"/></svg>';document.body.append(e);const a=Math.random()*6.28,d=30+Math.random()*50;e.animate([{transform:`translate(${x-11}px,${y-11}px) scale(.4)`},{transform:`translate(${x+Math.cos(a)*d-11}px,${y+Math.sin(a)*d-11}px) scale(1.15)`,offset:.35,easing:'cubic-bezier(.6,0,.9,.6)'},{transform:`translate(${X-11}px,${Y-11}px) scale(.7)`}],{duration:750+i*45,easing:'ease-out'}).onfinish=()=>e.remove()}setTimeout(SFX.coin,650)}
+function toast(m,c='var(--a2)'){const e=document.createElement('div');e.className='toast';e.style.setProperty('--tc',c);e.innerHTML=`<i></i><span>${m}</span>`;const b=$('#toasts');b.append(e);while(b.children.length>3)b.firstChild.remove();setTimeout(()=>{e.classList.add('out');setTimeout(()=>e.remove(),260)},3600)}
+const fail=(m='Opération refusée. Réessaie dans un instant.')=>{SFX.bad();toast(m,'var(--bad)')};
+async function act(btn,p,bad){btn?.classList.add('load');try{const r=await p;if(r===false||r===null)fail(bad);return r}catch(e){console.warn(e);fail(/permission/i.test(e.message||e.code)?(bad||undefined):e.message)}finally{btn?.classList.remove('load')}return false}
+
+/* inclinaison 3D : une seule carte vivante à la fois */
+let tl=null,tr=0;const TI={rx:0,ry:0,mx:50,my:50,sc:1};let TG={...TI},cu={...TI};
+function tiltLoop(){if(!tl)return tr=0;let d=0;for(const k in cu){const x=(TG[k]-cu[k])*.16;cu[k]+=x;d+=Math.abs(x);tl.style.setProperty('--'+k,cu[k].toFixed(2))}if(TG.off&&d<.05){const e=tl;e.classList.remove('on');['rx','ry','mx','my','sc'].forEach(k=>e.style.removeProperty('--'+k));tl=null;tr=0;return}tr=requestAnimationFrame(tiltLoop)}
+function tilt(e,x,y,big){if(tl!==e){if(tl){tl.classList.remove('on');['rx','ry','mx','my','sc'].forEach(k=>tl.style.removeProperty('--'+k))}tl=e;cu={...TI};if(!$('.holo',e))$('.cf',e).insertAdjacentHTML('afterbegin',FXL);e.classList.add('on')}
+ const r=(e.parentElement.classList.contains('hold')?e.parentElement:e).getBoundingClientRect(),px=clamp((x-r.left)/r.width,0,1),py=clamp((y-r.top)/r.height,0,1);TG={rx:(.5-py)*34,ry:(px-.5)*34,mx:px*100,my:py*100,sc:big?1:1.05};if(!tr)tr=requestAnimationFrame(tiltLoop)}
+const untilt=()=>{if(tl){TG={...TI,off:1};if(!tr)tr=requestAnimationFrame(tiltLoop)}};
+addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;const c=e.target.closest?.('.card:not(.off)');if(c&&!c.closest('.hold')&&!c.closest('.fc:not(.rev)'))tilt(c,e.clientX,e.clientY);else if(tl&&!tl.closest('.hold'))untilt();
+ par(e.clientX/innerWidth-.5,e.clientY/innerHeight-.5)},{passive:true});
+let pX=0,pY=0,pR=0;function par(x,y){pX=x;pY=y;if(!pR&&!document.documentElement.classList.contains('lite'))pR=requestAnimationFrame(()=>{pR=0;$('#stars').style.transform=`translate3d(${pX*-16}px,${pY*-16}px,0)`;const f=$('#floats');if(f){f.style.setProperty('--px',pX);f.style.setProperty('--py',pY)}})}
+/* étoiles : 20 images/s, en pause quand l'onglet est caché */
+(()=>{const c=$('#stars'),x=c.getContext('2d');let S=[],W,H;const size=()=>{W=c.width=innerWidth+40;H=c.height=innerHeight+40;S=[...Array(46)].map(()=>({x:Math.random()*W,y:Math.random()*H,r:.5+Math.random()*1.4,s:.04+Math.random()*.16,p:Math.random()*6}))};size();addEventListener('resize',()=>{if(Math.abs(innerWidth+40-W)>2)size()});
+ const f=()=>{if(!document.hidden&&!document.documentElement.classList.contains('lite')&&!$('#open')){x.clearRect(0,0,W,H);x.fillStyle='#dcd8ff';for(const s of S){s.y-=s.s;if(s.y<0)s.y=H;s.p+=.05;x.globalAlpha=.25+.35*Math.abs(Math.sin(s.p));x.fillRect(s.x,s.y,s.r,s.r)}}if(!REDUCED)setTimeout(f,50)};f()})();
+/* paillettes des cartes holo */
+(()=>{const c=document.createElement('canvas');c.width=c.height=150;const x=c.getContext('2d'),R=seeded(7);for(let i=0;i<230;i++){const a=R();x.fillStyle=`hsla(${R()*360},90%,${70+R()*30}%,${.25+a*.75})`;const z=a>.93?2.6:1.1;x.fillRect(R()*150,R()*150,z,z)}document.documentElement.style.setProperty('--glit',`url(${c.toDataURL()})`)})();
+
+/* ================= FENÊTRES ================= */
+let lastFocus;
+function modal(h,o={}){lastFocus=document.activeElement;const e=document.createElement('div');e.className='ov';e.innerHTML=o.raw?h:`<div class="md ${o.w?'w':''}" role="dialog" aria-modal="true"><button class="x" data-act="close" aria-label="Fermer">${ic('x')}</button>${h}</div>`;e.onclose_=o.close;document.body.append(e);e.addEventListener('pointerdown',ev=>{if(ev.target===e)closeM(e)});(e.querySelector('[autofocus]')||e.querySelector('button'))?.focus({preventScroll:true});return e}
+function closeM(e=$$('.ov').pop()){if(!e||e.gone)return;e.gone=1;if(tl&&e.contains(tl))tl=null;e.classList.add('out');e.onclose_?.();setTimeout(()=>e.remove(),200);lastFocus?.focus?.({preventScroll:true})}
+const ask=(t,p,ok='Confirmer')=>new Promise(r=>{let v=false;const e=modal(`<h2 style="padding-right:34px">${t}</h2><p class="mut" style="margin:10px 0 20px">${p}</p><div class="row"><button class="btn grow" data-act="close">Annuler</button><button class="btn pri grow" id="yes">${ok}</button></div>`,{close:()=>r(v)});$('#yes',e).onclick=()=>{v=true;closeM(e)}});
+const halo=c=>{const h=$('#halo');h.classList.toggle('on',!!c);if(c)h.style.setProperty('--hc',c)};
+let gyro=null;
+function inspect(k){const c=BYK[k],q=qty(k),v=recyV(c);const e=modal(`<div class="insp r${c.r}" role="dialog" aria-modal="true" aria-label="${esc(c.name)}"><div class="hold">${c.r<=1?'<i class="aura"></i>':''}${cardH(c,{tag:'div'})}</div><div class="inf"><div><span class="badge" style="color:${RAR[c.r].c}">${shards(c.r)} ${RAR[c.r].n}</span><h1 style="margin:8px 0 4px">${esc(c.name)}</h1><button class="link" style="padding-left:0" data-act="anime" data-a="${c.an.slug}">${esc(c.an.name)} · n° ${c.no}</button></div>
+ <div class="stats"><div><span class="mut sm">Exemplaires</span><b class="num">${q}</b></div><div><span class="mut sm">Prix de référence</span><b class="num">${N(price(c))} ${coin}</b></div></div>
+ ${q>0?`<button class="btn pri" data-act="sell" data-k="${k}">Mettre en vente</button>`:''}${q>1?`<button class="btn" data-act="rec1" data-k="${k}">${ic('recy')} Recycler ${pl(q-1,'doublon')} · ${N(recyV(c,q-1))} ${coin}</button>`:''}
+ <button class="btn" data-act="offersOf" data-k="${k}">Voir les offres du marché</button>${window.DeviceOrientationEvent&&matchMedia('(pointer:coarse)').matches?'<button class="btn" data-act="gyro">Incliner avec le téléphone</button>':''}${isAdmin?`<button class="btn s" data-act="delimg" data-k="${k}">Admin : retirer l’image</button>`:''}<button class="btn" data-act="close">Fermer</button></div></div>`,{raw:1,close:()=>{halo(null);if(gyro){removeEventListener('deviceorientation',gyro);gyro=null}}});
+ halo(RAR[c.r].c);const h=$('.hold',e),card=$('.card',h);h.addEventListener('pointermove',ev=>tilt(card,ev.clientX,ev.clientY,1));h.addEventListener('pointerdown',ev=>{try{h.setPointerCapture(ev.pointerId)}catch{}tilt(card,ev.clientX,ev.clientY,1)});['pointerleave','pointerup','pointercancel'].forEach(t=>h.addEventListener(t,ev=>{if(t!=='pointerup'||ev.pointerType==='touch')untilt()}));
+ if(!REDUCED){const r=h.getBoundingClientRect();let i=0;const go=()=>{if(e.gone||i>34||(i&&h.matches(':hover')))return i>34&&untilt();const a=i++/34*6.28;tilt(card,r.left+r.width*(.5+.42*Math.sin(a)),r.top+r.height*(.5-.3*Math.cos(a)),1);setTimeout(go,38)};setTimeout(go,300)}}
+
+/* ================= OUVERTURE DE BOOSTER ================= */
+const packH=()=>`<div class="pk"><svg viewBox="0 0 100 100"><use href="#mark"/></svg><span class="logo"><b>${esc(GAME_NAME)}</b></span><small>6 cartes</small></div>`;
+let opening=false;
+async function openFlow(){if(opening)return;const s=stock();if(!s.n&&!(me.x>0))return fail(`Plus de booster. Prochain dans ${mmss(s.left)}.`);
+ opening=true;try{if(skip){const r=await act($('#obtn'),openBooster(),'Ouverture refusée par le serveur.');if(r){vib(20);SFX.flip();recap([r])}return}
+ const o=document.createElement('div');o.id='open';o.innerHTML=`<button class="x" data-x aria-label="Fermer">${ic('x')}</button><div class="pw"><div class="pack" role="button" tabindex="0" aria-label="Déchirer le booster"><div class="half b">${packH()}</div><div class="half t">${packH()}</div><i class="slit"></i></div><p class="hint">Glisse le doigt en haut du sachet, ou maintiens appuyé</p></div>`;document.body.append(o);
+ const p=$('.pack',o);let cut=0,sx=null,hold=0;const set=v=>{cut=clamp(v,0,1);p.style.setProperty('--cut',cut);p.style.transform=`rotate(${Math.sin(cut*40)*cut*2}deg) scale(${1+cut*.05})`};
+ const ok=await new Promise(res=>{let done=false;const fin=v=>{if(!done){done=true;clearInterval(hold);res(v)}};$('[data-x]',o).onclick=()=>fin(false);
+  p.onpointerdown=e=>{try{p.setPointerCapture(e.pointerId)}catch{}sx=e.clientX;clearInterval(hold);hold=setInterval(()=>{set(cut+.028);if(cut>=1)fin(true)},25)};
+  p.onpointermove=e=>{if(sx!==null){const d=Math.abs(e.clientX-sx)/p.offsetWidth;if(d>cut)set(d*1.35);if(cut>=1)fin(true)}};p.onpointerup=p.onpointercancel=()=>{sx=null;clearInterval(hold);if(cut<1&&!done){hold=setInterval(()=>{set(cut-.06);if(cut<=0)clearInterval(hold)},25)}};p.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();set(1);fin(true)}}});
+ if(!ok){o.remove();return}
+ const r=await act(null,openBooster(),'Ouverture refusée par le serveur.');if(!r){o.remove();return}
+ const top=Math.min(...r.map(x=>x.c.r));o.style.setProperty('--gc',HEX[top]);p.classList.add('torn');SFX.tear();vib([30,40,60]);burst(...mid(p),{c:top?[HEX[top],'#fff']:RAIN,n:36,s:9});
+ const f=document.createElement('div');f.className='flash';o.append(f);f.animate([{opacity:0},{opacity:.9,offset:.25},{opacity:0}],{duration:650,delay:180});await wait(REDUCED?50:520);
+ $('.pw',o).remove();const w=document.createElement('div');w.style.cssText='display:grid;justify-items:center;gap:22px;width:100%';w.innerHTML=`<div class="table">${r.map((x,i)=>`<div class="fc r${x.c.r}" data-i="${i}" role="button" tabindex="0" aria-label="Révéler la carte ${i+1}"><div class="fl">${BACK}${cardH(x.c,{tag:'div'})}</div></div>`).join('')}</div><div class="row"><button class="btn lg" id="all">Tout révéler</button></div>`;o.append(w);
+ const F=$$('.fc',w),tb=$('.table',w).getBoundingClientRect();if(!REDUCED)F.forEach((e,i)=>{const q=e.getBoundingClientRect(),dx=tb.left+tb.width/2-q.left-q.width/2,dy=tb.top+tb.height/2-q.top-q.height/2;e.animate([{transform:`translate(${dx}px,${dy+90}px) scale(.5)`,opacity:0},{transform:`translate(${dx+(i-2.5)*tb.width*.1}px,${dy+Math.abs(i-2.5)*9}px) rotate(${(i-2.5)*9}deg)`,opacity:1,offset:.45},{transform:`translate(${dx+(i-2.5)*tb.width*.1}px,${dy+Math.abs(i-2.5)*9}px) rotate(${(i-2.5)*9}deg)`,offset:.65},{transform:'none'}],{duration:1150,easing:'cubic-bezier(.3,.9,.3,1)',fill:'backwards'})});
+ await wait(REDUCED?0:900);let busy=Promise.resolve(),n=0;
+ await new Promise(res=>{$('[data-x]',o).onclick=()=>res();const rev=(e,fast)=>{if(e.q)return;e.q=1;busy=busy.then(()=>reveal(o,e,r[+e.dataset.i],fast)).then(()=>{if(++n===6){$('#all',o).textContent='Continuer';$('#all',o).onclick=()=>res()}})};
+  F.forEach(e=>{e.onclick=()=>rev(e);e.onkeydown=k=>{if(k.key==='Enter'||k.key===' '){k.preventDefault();rev(e)}}});$('#all',o).onclick=()=>[...F].sort((a,b)=>r[b.dataset.i].c.r-r[a.dataset.i].c.r).forEach(e=>rev(e,1))});
+ o.style.transition='opacity .25s';o.style.opacity=0;setTimeout(()=>o.remove(),260);recap([r])}finally{opening=false}}
+async function reveal(o,e,x,fast){const c=x.c,tag=()=>{e.insertAdjacentHTML('beforeend',`<span class="badge tag ${x.isNew?'n':''}" ${x.isNew?'':'style="background:#38345c"'}>${x.isNew?'Nouveau':'Doublon'}</span>`);watchImgs(e)};
+ if(c.r===0&&!REDUCED){SFX.myth();vib([40,60,40,60,200]);const z=document.createElement('div');z.className='cine r0';z.innerHTML=`<div class="fc r0" style="--gc:#ff3b5c"><div class="fl">${BACK}${cardH(c,{tag:'div'})}</div></div>`;o.append(z);const k=$('.fc',z);
+  k.animate([{transform:'scale(.3)',opacity:0},{transform:'scale(1)',opacity:1,offset:.35},{transform:'translate(-4px,2px) scale(1.03)',offset:.6},{transform:'translate(5px,-3px) scale(1.05)',offset:.75},{transform:'translate(-5px,-2px) scale(1.08)',offset:.9},{transform:'scale(1.1)'}],{duration:1150});await wait(1100);
+  z.insertAdjacentHTML('afterbegin','<div class="rays"></div>');const f=document.createElement('div');f.className='flash';z.append(f);f.animate([{opacity:0},{opacity:1,offset:.2},{opacity:0}],{duration:800});k.classList.add('rev');burst(innerWidth/2,innerHeight/2,{c:RAIN,n:40,s:13});z.classList.add('quake');z.insertAdjacentHTML('beforeend','<h2>Mythique !</h2>');
+  const kc=$('.card',k),b=k.getBoundingClientRect();for(let i=0;i<30&&!z.stop;i++){tilt(kc,b.left+b.width*(.5+.4*Math.sin(i/5)),b.top+b.height*(.5+.3*Math.cos(i/5)));if(i===10)z.onclick=()=>z.stop=1;await wait(80)}
+  tl=null;e.classList.add('rev');z.style.transition='opacity .3s';z.style.opacity=0;await wait(280);z.remove();tag();return}
+ e.classList.add('rev');SFX.flip();vib(12);await wait(REDUCED?0:c.r<=3?300:150);
+ if(c.r<=3){const m=mid(e);burst(...m,{c:c.r===0?RAIN:c.r===1?GOLD:[HEX[c.r],'#fff'],n:[40,36,24,14][c.r],s:[10,10,8,6][c.r]});SFX.win(c.r);if(c.r<=2&&!REDUCED){e.animate([{transform:'scale(1)'},{transform:`scale(${c.r===1?1.2:1.1})`},{transform:'scale(1)'}],{duration:520,easing:'ease-out'});vib([20,30,50])}if(c.r<=1){o.classList.add('quake');setTimeout(()=>o.classList.remove('quake'),460)}}
+ tag();await wait(fast?(c.r<=2?420:90):120)}
+function recap(rs){const all=rs.flat(),mp=new Map();all.forEach(x=>{const y=mp.get(x.c.k);if(y){y.n++;y.isNew||=x.isNew}else mp.set(x.c.k,{...x,n:1})});const l=[...mp.values()].sort((a,b)=>a.c.r-b.c.r),d=l.filter(x=>qty(x.c.k)>1),v=d.reduce((s,x)=>s+recyV(x.c,Math.min(qty(x.c.k)-1,x.n)),0),nw=l.filter(x=>x.isNew).length;
+ const e=modal(`<h2>${rs.length>1?pl(rs.length,'booster')+' ouverts':'Ton booster'}</h2><p class="mut" style="margin:4px 0 16px">${nw?pl(nw,'nouvelle carte','nouvelles cartes'):'Aucune nouvelle carte'} · meilleure : <b style="color:${RAR[l[0].c.r].c}">${RAR[l[0].c.r].n}</b></p><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(98px,1fr));max-height:56dvh;overflow:auto;padding:4px 4px 12px">${l.map((x,i)=>`<div class="st" style="--i:${Math.min(i,14)}">${cardH(x.c,{act:'insp',q:x.n})}<div style="text-align:center;margin-top:7px"><span class="badge ${x.isNew?'n':''}">${x.isNew?'Nouveau':'Doublon'}</span></div></div>`).join('')}</div>
+ <div class="row wrap" style="margin-top:14px">${v?`<button class="btn grow" id="rr">${ic('recy')} Recycler les doublons · ${N(v)} ${coin}</button>`:''}${stock().n||me.x>0?`<button class="btn pri grow" id="nx">Ouvrir le suivant</button>`:'<button class="btn pri grow" data-act="close">Continuer</button>'}</div>`,{w:1});
+ const nx=$('#nx',e);if(nx)nx.onclick=()=>{closeM(e);openFlow()};const rr=$('#rr',e);if(rr)rr.onclick=async()=>{const xy=mid(rr);await act(rr,Promise.all(d.map(x=>T.recycle(x.c,x.n))));rr.remove();flyCoins(xy)}}
+async function openMany(btn){if(opening)return;opening=true;const n=stock().n,rs=[];btn.classList.add('load');try{for(let i=0;i<n;i++){const r=await openBooster();if(!r)break;rs.push(r)}}catch(e){fail()}btn.classList.remove('load');opening=false;if(rs.length){const b=Math.min(...rs.flat().map(x=>x.c.r));if(b<=1){SFX.win(b);burst(innerWidth/2,innerHeight/3,{c:b?GOLD:RAIN,n:40,s:11})}recap(rs)}}
+
+/* ================= PAGES ================= */
+const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1e3)),h=Math.floor(s/3600);return(h?h+' h ':'')+String(Math.floor(s%3600/60)).padStart(2,'0')+(h?' min':':'+String(s%60).padStart(2,'0'))};
+const bar=(p,c)=>`<div class="bar" style="${c?`--bc:${c}`:''}"><i data-p="${clamp(p,0,1)}"></i></div>`;
+const fillBars=r=>requestAnimationFrame(()=>requestAnimationFrame(()=>$$('.bar i[data-p]',r).forEach(e=>e.style.setProperty('--p',e.dataset.p))));
+const empty=(t,p,b='')=>`<div class="empty"><svg viewBox="0 0 110 90" fill="none" stroke="#7c74c8" stroke-width="2"><rect x="18" y="20" width="38" height="54" rx="5" transform="rotate(-13 37 47)"/><rect x="55" y="17" width="38" height="54" rx="5" transform="rotate(11 74 44)" fill="#1a1738"/><path d="M74 30l8 11-5 20-9-9z" stroke="#22d3ee"/><path d="M8 14v8M4 18h8M101 74v8M97 78h8" stroke="#ff4fd8"/></svg><h3>${t}</h3><p>${p}</p>${b}</div>`;
+const seg=(id,l,cur)=>`<div class="seg" style="--k:${l.length};--n:${l.findIndex(x=>x[0]===cur)}" data-seg="${id}"><i></i>${l.map(([k,t])=>`<button data-act="seg" data-v="${k}" class="${k===cur?'on':''}">${t}</button>`).join('')}</div>`;
+const NAV=[['home','Boosters','boost'],['coll','Collection','coll'],['shop','Boutique','shop'],['market','Marché','mkt'],['quests','Quêtes','quest']];
+let page='home',arg=null;const V={cs:'anime',cr:-1,co:'all',cq:'',ct:'r',ms:'offers',mr:-1,ma:'',mq:'',mt:'new',mk:null,qs:'d'};
+const PG={};
+PG.home={h(){const q=quests(),own=owned().length;return `${demoNote()}<div class="home"><section class="stage"><div class="glowp"></div><h1>Ouvre ton booster</h1><div class="pack" data-act="open" role="button" tabindex="0" aria-label="Ouvrir un booster">${packH()}</div><div class="pips" id="pips" aria-hidden="true">${'<i></i>'.repeat(BMAX)}</div><p id="tim" class="num"></p><button class="btn pri lg" id="obtn" data-act="open">Ouvrir un booster</button><div class="row wrap" style="justify-content:center"><label class="sw"><input type="checkbox" id="skp" ${skip?'checked':''}><i></i> Passer l’animation</label><button class="btn s" id="many" data-act="many"></button></div></section>
+ <div><section class="glass panel"><div class="row sp" style="margin-bottom:12px"><h2>Quêtes du jour</h2><button class="link" data-go="quests">Tout voir</button></div>${q.d.map(qH).join('')}</section><section class="glass panel"><div class="row sp" style="margin-bottom:10px"><h2>Ma collection</h2><b class="num">${N(own)} / ${N(CARDS.length)}</b></div>${bar(own/CARDS.length)}</section>
+ <section class="glass panel"><h2 style="margin-bottom:12px">Chances par carte</h2><div class="rate">${RAR.map(r=>`<span class="row r${r.i}"><span class="row" style="gap:3px;width:70px">${shards(r.i)}</span>${r.n}</span>${bar(CONFIG.TAUX[r.i]/41,r.c)}<b class="num">${String(CONFIG.TAUX[r.i]).replace('.',',')} %</b>`).join('')}</div></section></div></div>`},
+ tick(){if(!$('#tim'))return;const s=stock(),x=me.x||0;$$('#pips i').forEach((e,i)=>e.classList.toggle('f',i<s.n));$('#tim').innerHTML=`<b>${s.n}/${BMAX}</b> gratuits${x?` · <b>${x}</b> en réserve`:''} · ${s.n>=BMAX?'stock plein':`prochain dans <b>${mmss(s.left)}</b>`}`;$('#obtn').disabled=!s.n&&!x;const m=$('#many');m.classList.toggle('hide',s.n<2);m.textContent=`Ouvrir les ${s.n} d’un coup`}};
+function qH(q){const done=q.v>=q.g;return `<div class="q ${q.got?'got':done?'done':''}"><div><b>${q.t}</b><div class="row" style="margin-top:8px"><div class="grow">${bar(q.v/q.g,done?'var(--goldg)':'')}</div><span class="sm mut num">${N(Math.min(q.v,q.g))}/${N(q.g)}</span></div></div>${q.got?'<span class="badge">Reçu</span>':done?`<button class="btn gold s pulse" data-act="claim" data-q="${q.k}">+${N(q.p)} ${coin}</button>`:`<span class="row num" style="gap:5px;font-weight:600">${N(q.p)} ${coin}</span>`}</div>`}
+PG.quests={h(){const q=quests(),l=q[V.qs];if(V.qs==='a')l.sort((a,b)=>(a.got-b.got)||((b.v>=b.g)-(a.v>=a.g))||b.v/b.g-a.v/a.g);const p=paris(),wl=p.left+((6-(p.d+3)%7)*DAY);return `<div class="hd"><h1>Quêtes</h1><span class="mut num">${V.qs==='d'?'Nouvelles quêtes dans '+mmss(p.left):V.qs==='w'?`Fin dans ${Math.floor(wl/DAY)} j ${Math.floor(wl%DAY/36e5)} h`:pl(l.filter(x=>x.got).length,'succès','succès')+' sur '+l.length}</span></div>${seg('qs',[['d','Jour'],['w','Semaine'],['a','Succès']],V.qs)}${l.map((x,i)=>`<div class="st" style="--i:${i}">${qH(x)}</div>`).join('')}`}};
+PG.shop={h(){const l=shopCards(),d=today();return `<div class="hd"><h1>Boutique</h1><span class="mut num">Nouvelle sélection dans ${mmss(paris().left)}</span></div><section class="glass panel row wrap" style="gap:20px;margin-bottom:22px"><div class="pack" style="width:104px;animation:none">${packH()}</div><div class="grow" style="min-width:200px"><h2>Booster</h2><p class="mut" style="margin:4px 0 12px">6 cartes, ajoutées à ta réserve. En réserve : <b class="num">${me.x||0}</b></p><div class="row wrap">${[1,5].map(n=>`<button class="btn ${n===1?'pri':''}" data-act="packs" data-n="${n}" ${me.c<n*CONFIG.BOOSTER_PRIX?'disabled':''}>${n} booster${n>1?'s':''} · ${N(n*CONFIG.BOOSTER_PRIX)} ${coin}</button>`).join('')}</div></div></section>
+ <h2 style="margin-bottom:4px">Cartes du jour</h2><p class="mut" style="margin-bottom:14px">1 exemplaire de chaque par jour.</p><div class="offers">${l.map((c,i)=>{const got=me.claims?.['s'+i]===d,v=price(c)*CONFIG.BOUTIQUE_MULT;return `<div class="glass offer st" style="--i:${i}">${cardH(c,{act:'insp',q:qty(c.k)})}<button class="btn s ${got?'':'pri'}" data-act="buyShop" data-i="${i}" ${got||me.c<v?'disabled':''}>${got?'Achetée':N(v)+' '+coin}</button></div>`}).join('')}</div>`}};
+/* collection */
+const aniProg=a=>a.cards.reduce((s,c)=>s+(qty(c.k)>0),0);
+function chunked(box,list,draw){box.innerHTML='';const S=30,io=new IntersectionObserver(es=>es.forEach(e=>{const t=e.target;if(e.isIntersecting){if(!t.firstChild){t.style.height='';t.innerHTML=t.l.map(draw).join('')}}else if(t.firstChild){t.style.height=t.offsetHeight+'px';t.innerHTML=''}}),{rootMargin:'500px'});
+ const w=box.clientWidth,min=innerWidth>=620?146:102,gap=innerWidth>=620?16:11,cols=Math.max(1,Math.floor((w+gap)/(min+gap))),ch=((w-gap*(cols-1))/cols)*1.4,per=Math.ceil(S/cols)*cols;
+ for(let i=0;i<list.length;i+=per){const d=document.createElement('div');d.className='grid';d.style.marginBottom=gap+'px';d.l=list.slice(i,i+per);d.style.height=Math.ceil(d.l.length/cols)*(ch+gap)-gap+'px';box.append(d);io.observe(d)}
+ if(box.io)box.io.disconnect();box.io=io}
+const cardC=c=>cardH(c,{act:'insp',q:qty(c.k),cls:qty(c.k)?'':'off',img:!!qty(c.k)});
+const rarChips=(v,a)=>`<div class="chips"><button class="chip ${v===-1?'on':''}" data-act="${a}" data-v="-1">Toutes</button>${RAR.map(r=>`<button class="chip r${r.i} ${v===r.i?'on':''}" style="--c:${r.c}" data-act="${a}" data-v="${r.i}"><i class="shard"></i>${r.n}</button>`).join('')}</div>`;
+PG.coll={h(){const o=owned().length,d=dupes(),dv=d.reduce((s,c)=>s+recyV(c,qty(c.k)-1),0);if(arg){const a=ANIMES.find(x=>x.slug===arg);if(a){const n=aniProg(a),f=n===a.cards.length;halo(f?'#ffc857':RAR[a.cards.find(c=>qty(c.k))?.r??3].c);return `<button class="link row" data-go="coll" style="padding-left:0">${ic('back')} Collection</button><div class="hd"><div class="grow"><h1>${esc(a.name)}</h1><div class="row" style="margin:12px 0"><div class="grow">${bar(n/a.cards.length,f?'var(--goldg)':'')}</div><b class="num">${n}/${a.cards.length}</b>${f?'<span class="badge g">Complet</span>':''}</div><div class="row wrap sm mut">${RAR.map(r=>{const t=a.cards.filter(c=>c.r===r.i);return t.length?`<span class="row r${r.i} num" style="gap:5px"><i class="shard"></i>${t.filter(c=>qty(c.k)).length}/${t.length}</span>`:''}).join('')}</div></div></div><div id="cg"></div>`}}
+ return `<div class="hd"><div><h1>Collection</h1><p class="mut num">${N(o)} cartes sur ${N(CARDS.length)}</p></div>${d.length?`<button class="btn" data-act="recAll">${ic('recy')} Recycler ${pl(d.reduce((s,c)=>s+qty(c.k)-1,0),'doublon')} · ${N(dv)} ${coin}</button>`:''}</div>${seg('cs',[['anime','Par animé'],['all','Toutes les cartes']],V.cs)}${V.cs==='anime'?`<div class="ani">${[...ANIMES].map(a=>({a,n:aniProg(a)})).sort((x,y)=>y.n/y.a.cards.length-x.n/x.a.cards.length||y.a.cards.length-x.a.cards.length).map(({a,n},i)=>`<button class="at st ${n===a.cards.length?'full':''}" style='--i:${Math.min(i,16)};--pat:${pattern(a)}' data-act="anime" data-a="${a.slug}"><b class="fd ell">${esc(a.name)}</b><div class="row"><div class="grow">${bar(n/a.cards.length,n===a.cards.length?'var(--goldg)':'')}</div><span class="sm num mut">${n}/${a.cards.length}</span></div></button>`).join('')}</div>`
+ :`<div style="display:grid;gap:12px;margin-bottom:18px"><div class="row wrap"><input class="inp grow" style="min-width:170px" id="cq" type="search" placeholder="Nom ou animé" aria-label="Rechercher" value="${esc(V.cq)}"><select id="co" aria-label="Afficher" style="width:auto">${[['all','Toutes'],['own','Possédées'],['miss','Manquantes'],['dup','Doublons']].map(([k,t])=>`<option value="${k}" ${V.co===k?'selected':''}>${t}</option>`).join('')}</select><select id="ct" aria-label="Trier" style="width:auto">${[['r','Rareté'],['n','Nom'],['a','Animé'],['q','Quantité']].map(([k,t])=>`<option value="${k}" ${V.ct===k?'selected':''}>Tri : ${t}</option>`).join('')}</select></div>${rarChips(V.cr,'cr')}</div><div id="cg"></div>`}`},
+ after(){this.fill();const q=$('#cq');if(q){let t;q.oninput=()=>{V.cq=q.value;clearTimeout(t);t=setTimeout(()=>this.fill(),180)};$('#co').onchange=e=>{V.co=e.target.value;this.fill()};$('#ct').onchange=e=>{V.ct=e.target.value;this.fill()}}},
+ fill(){const b=$('#cg');if(!b)return;let l;if(arg)l=ANIMES.find(x=>x.slug===arg).cards;else{const s=slug(V.cq).replace(/-/g,' ');l=CARDS.filter(c=>(V.cr<0||c.r===V.cr)&&(!s||c.s.includes(s))&&(V.co==='all'||(V.co==='own'?qty(c.k)>0:V.co==='miss'?!qty(c.k):qty(c.k)>1)));l.sort({r:(a,b)=>a.r-b.r||(qty(b.k)>0)-(qty(a.k)>0),n:(a,b)=>a.name.localeCompare(b.name,'fr'),a:(a,b)=>a.an.name.localeCompare(b.an.name,'fr')||a.r-b.r,q:(a,b)=>qty(b.k)-qty(a.k)||a.r-b.r}[V.ct])}
+  if(!l.length)b.innerHTML=empty('Rien ici','Change les filtres ou ouvre quelques boosters.');else chunked(b,l,cardC)},
+ card(k){$$(`#cg .card[data-k="${k}"]`).forEach(e=>{const t=document.createElement('div');t.innerHTML=cardC(BYK[k]);e.replaceWith(t.firstChild)});$$('#cg .grid').forEach(g=>watchImgs(g))}};
+/* marché */
+let offers={},mine={},hs={},trF={},trT={};
+PG.market={h(){return `<div class="hd"><h1>Marché</h1><span class="mut sm">Commission de ${Math.round(CONFIG.COMMISSION*100)} % sur les ventes</span></div>${seg('ms',[['offers','Offres'],['mine','Mes ventes'],['trades','Échanges'],['hist','Historique']],V.ms)}<div id="mb"><div class="offers">${'<div class="glass offer"><div class="art wait" style="position:relative;inset:0;aspect-ratio:5/7;border-radius:10px;background:var(--panel2)"></div></div>'.repeat(4)}</div></div>`},
+ async after(){const s=V.ms;try{if(s==='offers')offers=V.mk?await db.query('market',{by:'k',eq:V.mk}):await db.query('market',{by:'t',last:150});if(s==='mine')mine=await db.query('market',{by:'s',eq:uid});if(s==='hist')hs=await db.query('hist/'+uid,{by:'t',last:50})}catch(e){return $('#mb').innerHTML=empty('Marché indisponible','Vérifie ta connexion puis réessaie.')}if(page==='market'&&V.ms===s)this.fill()},
+ fill(){const b=$('#mb');if(!b)return;const by=Object.entries;
+  if(V.ms==='offers'){b.innerHTML=`<div style="display:grid;gap:12px;margin-bottom:18px">${V.mk?`<div class="row"><span class="grow">Offres pour <b>${esc(BYK[V.mk].name)}</b></span><button class="btn s" data-act="mkAll">Toutes les offres</button></div>`:`<div class="row wrap"><input class="inp grow" style="min-width:160px" id="mq" type="search" placeholder="Nom de la carte" aria-label="Rechercher" value="${esc(V.mq)}"><select id="ma" aria-label="Animé" style="width:min(210px,100%)"><option value="">Tous les animés</option>${ANIMES.map(a=>`<option value="${a.slug}" ${V.ma===a.slug?'selected':''}>${esc(a.name)}</option>`).join('')}</select><select id="mt" aria-label="Trier" style="width:auto">${[['new','Récentes'],['up','Prix croissant'],['down','Prix décroissant'],['r','Rareté'],['n','Nom']].map(([k,t])=>`<option value="${k}" ${V.mt===k?'selected':''}>${t}</option>`).join('')}</select><button class="btn" data-act="mref">Actualiser</button></div>${rarChips(V.mr,'mr')}`}</div><div id="mo"></div>`;
+   this.list();const q=$('#mq');if(q){q.oninput=()=>{V.mq=q.value;this.list()};$('#ma').onchange=e=>{V.ma=e.target.value;this.list()};$('#mt').onchange=e=>{V.mt=e.target.value;this.list()}}}
+  if(V.ms==='mine'){const l=by(mine).filter(([,x])=>BYK[x.k]);b.innerHTML=`<button class="btn pri" data-act="sellPick" style="margin-bottom:16px">Vendre une carte</button>`+(l.length?l.map(([id,x])=>`<div class="li"><div class="th">${cardH(BYK[x.k],{act:'insp'})}</div><div class="grow"><b class="ell" style="display:block">${esc(BYK[x.k].name)}</b><span class="num">${N(x.p)} ${coin}</span></div><button class="btn s bad" data-act="unlist" data-id="${id}">Retirer</button></div>`).join(''):empty('Aucune carte en vente','Mets une carte en vente : les pièces arrivent toutes seules quand elle part.'))}
+  if(V.ms==='trades'){const row=(id,t,inc)=>{const f=l=>Object.values(l).filter(k=>BYK[k]).map(k=>`<div style="width:62px">${cardH(BYK[k],{act:'insp'})}</div>`).join(''),can=Object.values(t.w).every(k=>qty(k)>0);return `<div class="glass panel"><b>${inc?`${esc(t.fn)} te propose`:`Proposé à ${esc(t.tn)}`}</b><div class="row wrap" style="margin:12px 0;gap:14px"><div><p class="sm mut">${inc?'Tu reçois':'Tu donnes'}</p><div class="row">${f(t.g)}</div></div><div><p class="sm mut">${inc?'Tu donnes':'Tu reçois'}</p><div class="row">${f(t.w)}</div></div></div>${inc?`<div class="row"><button class="btn pri" data-act="trYes" data-id="${id}" ${can?'':'disabled'}>${can?'Accepter':'Carte manquante'}</button><button class="btn bad" data-act="trNo" data-id="${id}">Refuser</button></div>`:`<button class="btn bad" data-act="trCancel" data-id="${id}">Annuler l’échange</button>`}</div>`};
+   const a=by(trT||{}).filter(([,t])=>t.st==='p'),c=by(trF||{}).filter(([,t])=>t.st==='p');b.innerHTML=`<button class="btn pri" data-act="trNew" style="margin-bottom:16px">Proposer un échange</button>${a.map(([i,t])=>row(i,t,1)).join('')}${c.map(([i,t])=>row(i,t,0)).join('')}${a.length+c.length?'':empty('Aucun échange en cours','Propose tes cartes à un joueur avec son pseudo.')}`}
+  if(V.ms==='hist'){const l=by(hs).sort((a,b)=>b[1].t-a[1].t),nm=s=>String(s||'').split(',').filter(k=>BYK[k]).map(k=>esc(BYK[k].name)).join(', ');b.innerHTML=l.length?l.map(([,h])=>`<div class="li"><div class="grow"><b>${h.e==='b'?'Achat : '+nm(h.k):h.e==='v'?'Vente : '+nm(h.k):h.e==='g'?'Cadeau de l’équipe':`Échange avec ${esc(h.p)}`}</b><div class="sm mut">${h.e==='t'?`Reçu ${nm(h.g)} contre ${nm(h.w)}`:h.w?(h.e==='b'?'à ':'par ')+esc(h.w):''} · ${new Date(h.t).toLocaleDateString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</div></div>${h.n?`<b class="num" style="color:${h.e==='b'?'var(--bad)':'var(--gold)'}">${h.e==='b'?'−':'+'}${N(h.n)}</b>`:''}</div>`).join(''):empty('Historique vide','Tes ventes, achats et échanges apparaîtront ici.')}},
+ list(){const s=slug(V.mq).replace(/-/g,' '),l=Object.entries(offers||{}).filter(([,x])=>{const c=BYK[x.k];return c&&x.s!==uid&&(V.mk||((V.mr<0||c.r===V.mr)&&(!V.ma||c.an.slug===V.ma)&&(!s||c.s.includes(s))))});const R=x=>BYK[x[1].k];l.sort({new:(a,b)=>b[1].t-a[1].t,up:(a,b)=>a[1].p-b[1].p,down:(a,b)=>b[1].p-a[1].p,r:(a,b)=>R(a).r-R(b).r||a[1].p-b[1].p,n:(a,b)=>R(a).name.localeCompare(R(b).name,'fr')}[V.mk?'up':V.mt]);
+  $('#mo').innerHTML=l.length?`<div class="offers">${l.slice(0,80).map(([id,x],i)=>`<div class="glass offer st" style="--i:${Math.min(i,12)}">${cardH(BYK[x.k],{act:'insp',q:qty(x.k)})}<span class="sm mut ell">par ${esc(x.n)}</span><button class="btn s pri" data-act="buy" data-id="${id}" ${me.c<x.p?'disabled':''}>${N(x.p)} ${coin}</button></div>`).join('')}</div>`:empty('Aucune offre','Reviens plus tard ou mets toi-même une carte en vente.')}};
+PG.profile={h(){const s=[['Cartes différentes',N(owned().length)],['Boosters ouverts',N(stat('o'))],['Mythiques obtenues',N(stat('m'))],['Cartes vendues',N(stat('v'))],['Échanges conclus',N(stat('f'))],['Doublons recyclés',N(stat('y'))]];return `<div class="hd row" style="justify-content:start"><span class="ava" style="width:64px;height:64px;font-size:27px">${esc(me.n[0].toUpperCase())}</span><div><h1>${esc(me.n)}</h1><p class="mut">Joueur depuis le ${new Date(me.t).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})}</p></div></div><div class="stats" style="margin-bottom:16px">${s.map(([t,v],i)=>`<div class="st" style="--i:${i}"><span class="mut sm">${t}</span><b class="num">${v}</b></div>`).join('')}</div>
+ <section class="glass panel"><h2>Réglages</h2><label class="sw"><input type="checkbox" id="s1" ${snd?'checked':''}><i></i> Sons</label><label class="sw"><input type="checkbox" id="s2" ${skip?'checked':''}><i></i> Passer l’animation des boosters</label><label class="sw"><input type="checkbox" id="s3" ${document.documentElement.classList.contains('lite')?'checked':''}><i></i> Graphismes légers (petit PC)</label></section>
+ ${isAdmin?`<section class="glass panel"><h2>Panneau admin</h2><p class="mut sm" style="margin:4px 0 14px">Réservé aux comptes listés dans admins.</p><div class="row wrap"><input class="inp" id="an" style="width:170px" placeholder="Pseudo" aria-label="Pseudo"><input class="inp" id="av" type="number" min="1" style="width:130px" placeholder="Pièces" aria-label="Pièces"><button class="btn pri" data-act="aGive">Envoyer</button></div><div class="row wrap" style="margin-top:12px"><select id="aa" style="width:230px" aria-label="Animé">${ANIMES.map(a=>`<option value="${a.slug}">${esc(a.name)}</option>`).join('')}</select><button class="btn" data-act="aImg">Pré-charger ses images</button></div><p id="aim" class="sm mut num" style="margin-top:8px"></p><button class="btn" style="margin-top:6px" data-act="aStats">Voir les joueurs</button><div id="ast" style="margin-top:12px"></div></section>`:''}
+ <section class="glass panel"><h2>Compte</h2><p class="mut sm" style="margin:6px 0 12px;overflow-wrap:anywhere">Identifiant : ${esc(uid)}</p><div class="row wrap"><button class="btn s" data-act="copyId">Copier l’identifiant</button><button class="btn s bad" data-act="logout">${db.demo?'Effacer la démo':'Se déconnecter'}</button></div></section><p class="mut sm" style="margin-top:18px">${esc(GAME_NAME)} est un projet de fan, gratuit et sans lien avec les ayants droit. Personnages et images appartiennent à leurs auteurs. Images fournies par AniList et MyAnimeList.</p>`},
+ after(){$('#s1').onchange=e=>{snd=e.target.checked;LS.set('snd',snd)};$('#s2').onchange=e=>{skip=e.target.checked;LS.set('skip',skip)};$('#s3').onchange=e=>{document.documentElement.classList.toggle('lite',e.target.checked);LS.set('lite',e.target.checked)}}};
+const demoNote=()=>db.demo?'<div class="demo"><b>Mode démo.</b> La partie reste dans ce navigateur, et les autres joueurs sont des bots. Le jeu en ligne démarre quand la configuration Firebase est ajoutée.</div>':'';
+function go(p,a=null,push=true){if(!PG[p])p='home';const same=p===page&&a===arg;page=p;arg=a;if(push&&!same)history.pushState(null,'','#'+p+(a?'/'+a:''));halo(null);render(true);scrollTo(0,0)}
+function render(anim){const m=$('#page'),P=PG[page];tl=null;m.innerHTML=P.h();if(!anim)$$('.st',m).forEach(e=>e.style.animation='none');if(anim){m.classList.remove('in');void m.offsetWidth;m.classList.add('in')}fillBars(m);P.after?.();P.tick?.();const n=NAV.findIndex(x=>x[0]===page);$$('#nav button').forEach((b,i)=>{b.classList.toggle('on',i===n);b.setAttribute('aria-current',i===n?'page':'false')});$('#nav').style.setProperty('--n',Math.max(0,n));$('#nav .ind').style.opacity=n<0?0:1}
+addEventListener('popstate',()=>{if(ready){const [p,a]=location.hash.slice(1).split('/');go(p||'home',a||null,false)}});
+
+/* ================= ACTIONS ================= */
+const ACT={
+ close:e=>closeM(e.closest('.ov')||undefined),open:()=>openFlow(),many:b=>openMany(b),insp:e=>inspect(e.dataset.k),
+ anime:e=>{$$('.ov').forEach(closeM);go('coll',e.dataset.a)},
+ seg:e=>{const s=e.closest('.seg'),i=[...s.querySelectorAll('button')].indexOf(e);s.style.setProperty('--n',i);$$('button',s).forEach(b=>b.classList.toggle('on',b===e));V[s.dataset.seg]=e.dataset.v;if(e.dataset.v!=='offers')V.mk=null;setTimeout(()=>render(false),180)},
+ cr:e=>{V.cr=+e.dataset.v;$$('.chip',e.parentElement).forEach(c=>c.classList.toggle('on',c===e));PG.coll.fill()},mr:e=>{V.mr=+e.dataset.v;$$('.chip',e.parentElement).forEach(c=>c.classList.toggle('on',c===e));PG.market.list()},
+ claim:async e=>{const q=Object.values(quests()).flat().find(x=>x.k===e.dataset.q),xy=mid(e);if(await act(e,T.claim(q))){burst(...xy,{c:GOLD.concat('#ff4fd8','#22d3ee'),n:34,s:8,up:3,sq:1,g:.22});flyCoins(xy);vib([20,30,40])}},
+ packs:async e=>{const n=+e.dataset.n;if(await act(e,T.buyPacks(n),'Pas assez de pièces.'))toast(`${pl(n,'booster')} dans ta réserve`,'var(--gold)')},
+ buyShop:async e=>{const i=+e.dataset.i,c=shopCards()[i],xy=mid(e);if(await act(e,T.shop(c,i),'Achat impossible.')){burst(...xy,{c:[HEX[c.r],'#fff'],n:24});SFX.win(Math.min(c.r,3));toast(`${esc(c.name)} rejoint ta collection`,RAR[c.r].c)}},
+ rec1:async e=>{const c=BYK[e.dataset.k],n=qty(c.k)-1;if(n<1||!await ask(`Recycler ${pl(n,'doublon')} ?`,`${esc(c.name)} : tu gardes 1 exemplaire et tu reçois ${N(recyV(c,n))} pièces.`,'Recycler'))return;const xy=[innerWidth/2,innerHeight/2];if(await act(null,T.recycle(c,n))){$$('.ov').forEach(closeM);flyCoins(xy)}},
+ recAll:async e=>{const d=dupes(),n=d.reduce((s,c)=>s+qty(c.k)-1,0),v=d.reduce((s,c)=>s+recyV(c,qty(c.k)-1),0);if(!await ask(`Recycler ${pl(n,'doublon')} ?`,`Tu gardes 1 exemplaire de chaque carte et tu reçois ${N(v)} pièces.`,'Tout recycler'))return;const xy=mid(e);e.classList.add('load');try{for(let i=0;i<d.length;i+=10){await Promise.all(d.slice(i,i+10).map(c=>T.recycle(c,qty(c.k)-1)));e.firstChild.nodeType===3&&(e.textContent=`${Math.min(i+10,d.length)}/${d.length}`)}flyCoins(xy);toast(`+${N(v)} pièces`,'var(--gold)')}catch{fail()}render(false)},
+ sell:e=>sellM(BYK[e.dataset.k]),sellPick:()=>{const l=owned().sort((a,b)=>a.r-b.r);if(!l.length)return fail('Ouvre d’abord un booster.');const e=modal(`<h2>Quelle carte vendre ?</h2><input class="inp" id="pq" type="search" placeholder="Rechercher" aria-label="Rechercher" style="margin:14px 0"><div class="pick" style="max-height:55dvh"></div>`,{w:1});picker(e,$('.pick',e),$('#pq',e),l,c=>{closeM(e);sellM(c)},qty)},
+ offersOf:e=>{V.mk=e.dataset.k;V.ms='offers';$$('.ov').forEach(closeM);go('market')},mkAll:()=>{V.mk=null;render(false)},mref:()=>render(false),
+ buy:async e=>{const id=e.dataset.id,x=offers[id],c=BYK[x.k];if(!await ask(`Acheter ${esc(c.name)} ?`,`${RAR[c.r].n}, ${esc(c.an.name)}. Prix : ${N(x.p)} pièces.`,'Acheter'))return;if(await act(e,T.buy(id,x),'Cette carte vient d’être vendue ou retirée.')){delete offers[id];SFX.win(Math.min(c.r,3));burst(...mid(e),{c:[HEX[c.r],'#fff'],n:28});toast(`${esc(c.name)} est à toi`,RAR[c.r].c);PG.market.list()}else PG.market.after()},
+ unlist:async e=>{const id=e.dataset.id;if(await act(e,T.unlist(id,mine[id]),'Cette carte est déjà vendue.'))toast('Carte rendue à ta collection');PG.market.after()},
+ trNew:()=>tradeM(),trYes:async e=>{const t=trT[e.dataset.id];if(await act(e,T.answer(e.dataset.id,t,true),'Échange impossible.')){burst(innerWidth/2,innerHeight/2,{c:RAIN,n:36,s:10});SFX.win(1);toast('Échange conclu','var(--ok)')}},trNo:async e=>{if(await act(e,T.answer(e.dataset.id,trT[e.dataset.id],false)))toast('Échange refusé')},trCancel:async e=>{if(await act(e,T.closeTrade(e.dataset.id,trF[e.dataset.id])))toast('Échange annulé, tes cartes sont revenues')},
+ gyro:async e=>{try{if(DeviceOrientationEvent.requestPermission&&await DeviceOrientationEvent.requestPermission()!=='granted')return fail('Autorisation refusée.')}catch{}const h=$('.insp .hold');let b0=null;gyro=v=>{if(v.beta===null||!h.isConnected)return;b0??=v.beta;const r=h.getBoundingClientRect();tilt($('.card',h),r.left+r.width*(.5+clamp(v.gamma/50,-.5,.5)),r.top+r.height*(.5+clamp((v.beta-b0)/50,-.5,.5)),1)};addEventListener('deviceorientation',gyro);e.remove()},
+ delimg:async e=>{const c=BYK[e.dataset.k];delete imgC[c.k];saveImg();if(await act(e,db.update({[`img/${c.an.slug}/${c.k}`]:null}).then(()=>true)))toast('Image retirée du cache')},
+ copyId:()=>navigator.clipboard?.writeText(uid).then(()=>toast('Identifiant copié'),()=>fail('Copie impossible.')),
+ logout:async()=>{if(db.demo){if(!await ask('Effacer la démo ?','Ta partie locale sera supprimée. C’est définitif.','Effacer'))return;localStorage.removeItem('kaelo.demo')}else await fa.signOut();history.replaceState(null,'',location.pathname+location.search);location.reload()},
+ aGive:async e=>{const n=$('#an').value.trim().toLowerCase(),v=Math.floor(+$('#av').value);if(!/^[a-z0-9_]{3,16}$/.test(n)||!(v>0))return fail('Indique un pseudo et un montant.');const to=await db.get('names/'+n);if(!to)return fail('Pseudo introuvable.');if(await act(e,db.update({[`mail/${to}/${pushId()}`]:{t:'g',n:v,d:TS}}).then(()=>true)))toast(`${N(v)} pièces envoyées`,'var(--gold)')},
+ aImg:async e=>{const a=ANIMES.find(x=>x.slug===$('#aa').value),m=$('#aim');e.classList.add('load');a.cards.forEach(c=>{if(imgC[c.k]?.[0]==='!')delete imgC[c.k]});const t=setInterval(()=>m.textContent=`${a.cards.length-left(a.cards).length}/${a.cards.length} images trouvées`,600);await resolveImgs(a,a.cards,true).catch(()=>{});clearInterval(t);m.textContent=`Terminé : ${a.cards.length-left(a.cards).length}/${a.cards.length} images. Sans image : ${left(a.cards).map(c=>c.name).join(', ')||'aucune'}`;e.classList.remove('load')},
+ aStats:async e=>{const l=await act(e,db.get('names'));if(!l)return;const u=Object.entries(l),b=$('#ast');b.innerHTML=`<p style="margin-bottom:8px"><b class="num">${u.length}</b> joueurs</p>`;for(const [,id] of u.slice(0,60)){const x=await db.get('users/'+id);if(x)b.insertAdjacentHTML('beforeend',`<div class="li"><b class="grow ell">${esc(x.n)}</b><span class="sm num mut">${N(Object.values(x.cards||{}).filter(q=>q>0).length)} cartes · ${N(x.s?.o||0)} boosters</span><b class="num">${N(x.c)} ${coin}</b></div>`)}}
+};
+function picker(root,box,q,l,cb,n){const f=()=>{const s=slug(q.value).replace(/-/g,' ');box.innerHTML=l.filter(c=>!s||c.s.includes(s)).slice(0,60).map(c=>cardH(c,{act:'pk',q:n(c.k)})).join('')||'<p class="mut">Aucune carte</p>'};q.oninput=f;f();box.addEventListener('click',e=>{const c=e.target.closest('.card');if(c){e.stopPropagation();cb(BYK[c.dataset.k],c)}})}
+function sellM(c){const lo=Math.ceil(price(c)*CONFIG.VENTE_MIN),hi=Math.floor(price(c)*CONFIG.VENTE_MAX);const e=modal(`<div class="row" style="gap:16px;align-items:start"><div style="width:104px;flex:none">${cardH(c,{tag:'div'})}</div><div class="grow"><h2 style="padding-right:32px">${esc(c.name)}</h2><p class="mut sm">Entre ${N(lo)} et ${N(hi)} pièces</p>${qty(c.k)===1?'<p class="sm" style="color:var(--gold);margin-top:6px">C’est ton seul exemplaire.</p>':''}</div></div><label class="field"><span>Ton prix</span><input class="inp num" id="sp" type="number" min="${lo}" max="${hi}" value="${price(c)}"></label><input type="range" id="sr" min="${lo}" max="${hi}" value="${price(c)}" aria-label="Prix"><p style="margin:8px 0 16px">Tu recevras <b class="num" id="sn" style="color:var(--gold)"></b> après commission.</p><button class="btn pri full" id="sg">Mettre en vente</button>`);
+ const p=$('#sp',e),r=$('#sr',e),u=()=>{const v=Math.floor(+p.value),ok=v>=lo&&v<=hi;$('#sn',e).innerHTML=ok?N(Math.floor(v*(1-CONFIG.COMMISSION)+1e-6))+' '+coin:'—';$('#sg',e).disabled=!ok};p.oninput=()=>{r.value=p.value;u()};r.oninput=()=>{p.value=r.value;u()};u();
+ $('#sg',e).onclick=async()=>{if(await act($('#sg',e),T.list(c,Math.floor(+p.value)),'Mise en vente refusée.')){$$('.ov').forEach(closeM);toast(`${esc(c.name)} est en vente`,'var(--ok)');if(page==='market')PG.market.after()}}}
+function tradeM(){const e=modal(`<h2>Proposer un échange</h2><form id="tf" class="row" style="margin-top:14px"><input class="inp grow" id="tp" placeholder="Pseudo du joueur" aria-label="Pseudo du joueur" autofocus autocomplete="off"><button class="btn pri">Chercher</button></form>${db.demo?'<p class="sm mut" style="margin-top:8px">En démo, essaie avec le bot Nova.</p>':''}<div id="tb"></div>`,{w:1});
+ $('#tf',e).onsubmit=async ev=>{ev.preventDefault();const n=$('#tp',e).value.trim().toLowerCase();if(!/^[a-z0-9_]{3,16}$/.test(n)||n===me.n.toLowerCase())return fail('Indique le pseudo d’un autre joueur.');const b=$('#tf button',e);b.classList.add('load');let to,hc,hn;try{to=await db.get('names/'+n);if(to)[hc,hn]=await Promise.all([db.get(`users/${to}/cards`),db.get(`users/${to}/n`)])}catch{}b.classList.remove('load');if(!to)return fail('Pseudo introuvable.');
+  const G=new Set,W=new Set,his=CARDS.filter(c=>hc?.[c.k]>0).sort((a,b)=>a.r-b.r),my=owned().sort((a,b)=>a.r-b.r);
+  $('#tb',e).innerHTML=`<h3 style="margin:18px 0 8px">Tu donnes <span class="mut num" id="gn">0/3</span></h3><input class="inp" id="gq" type="search" placeholder="Chercher dans tes cartes" aria-label="Chercher dans tes cartes"><div class="pick" id="gp" style="max-height:26dvh;margin-top:8px"></div><h3 style="margin:18px 0 8px">Tu veux de ${esc(hn)} <span class="mut num" id="wn">0/3</span></h3><input class="inp" id="wq" type="search" placeholder="Chercher dans ses cartes" aria-label="Chercher dans ses cartes"><div class="pick" id="wp" style="max-height:26dvh;margin-top:8px"></div><button class="btn pri full" id="tg" disabled style="margin-top:16px">Envoyer la proposition</button>`;
+  const tog=(S,O,id)=>(c,el)=>{if(S.has(c.k)){S.delete(c.k);el.classList.remove('sel')}else{if(S.size>=3)return fail('3 cartes maximum de chaque côté.');if(O.has(c.k))return fail('Cette carte est déjà de l’autre côté.');S.add(c.k);el.classList.add('sel')}$(id,e).textContent=S.size+'/3';$('#tg',e).disabled=!G.size||!W.size};
+  picker(e,$('#gp',e),$('#gq',e),my,tog(G,W,'#gn'),qty);picker(e,$('#wp',e),$('#wq',e),his,tog(W,G,'#wn'),k=>hc[k]);
+  $('#tg',e).onclick=async()=>{if(await act($('#tg',e),T.propose(to,hn,[...G],[...W]),'Proposition refusée.')){closeM(e);toast('Proposition envoyée. Tes cartes sont mises de côté.','var(--ok)')}}}}
+document.addEventListener('click',e=>{const b=e.target.closest('button,[data-act]');if(b&&b.classList.contains('btn')&&!REDUCED){const r=b.getBoundingClientRect(),s=document.createElement('i');s.className='rip';s.style.left=(e.clientX||r.left)-r.left+'px';s.style.top=(e.clientY||r.top)-r.top+'px';b.append(s);setTimeout(()=>s.remove(),500)}if(b)SFX.tap();
+ const g=e.target.closest('[data-go]');if(g)return go(g.dataset.go);const a=e.target.closest('[data-act]');if(a&&ACT[a.dataset.act])ACT[a.dataset.act](a,e)});
+document.addEventListener('change',e=>{if(e.target.id==='skp'){skip=e.target.checked;LS.set('skip',skip)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeM();if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('.pack[data-act]')){e.preventDefault();openFlow()}});
+
+/* ================= BARRE DU HAUT & SYNCHRO ================= */
+let shown=null,cRaf;
+function setCoins(v){const e=$('#cval');if(shown===null||REDUCED){shown=v;e.textContent=N(v);return}if(v===shown)return;const d=v-shown,f=shown,t0=performance.now(),dl=d>0?650:0;shown=v;setTimeout(()=>{const p=$('#coins');p.classList.remove('bump');void p.offsetWidth;p.classList.add('bump');const s=document.createElement('span');s.className='plus num'+(d<0?' neg':'');s.textContent=(d>0?'+':'−')+N(Math.abs(d));p.append(s);setTimeout(()=>s.remove(),1400)},dl);cancelAnimationFrame(cRaf);const st=t=>{const k=clamp((t-t0-dl)/700,0,1);e.textContent=N(Math.round(f+d*(1-(1-k)**3)));if(k<1)cRaf=requestAnimationFrame(st)};cRaf=requestAnimationFrame(st)}
+function tick(){if(!ready||!me||document.hidden)return;const s=stock();$('#stk').innerHTML=`${ic('boost')}<span>${s.n+(me.x||0)}${me.x?'':'/'+BMAX}</span>${s.n<BMAX?`<span class="mut" style="font-weight:500">${mmss(s.left)}</span>`:''}`;PG[page].tick?.()}
+setInterval(tick,1000);
+let syncT,prev={},full=null;
+function onMe(v){const old=me;me=v;if(!me||me.c===undefined)return;me.cards??={};if(!ready)return;setCoins(me.c);tick();
+ const ch=[];if(old)for(const k in me.cards)if(me.cards[k]!==old.cards?.[k])ch.push(k);if(page==='coll')ch.forEach(k=>PG.coll.card(k));
+ const f=new Set(ANIMES.filter(a=>aniProg(a)===a.cards.length).map(a=>a.slug));if(full)for(const s of f)if(!full.has(s))celebrate(ANIMES.find(a=>a.slug===s));full=f;
+ clearTimeout(syncT);syncT=setTimeout(()=>{dots();if(['home','quests','shop','profile'].includes(page)&&!opening&&!document.activeElement?.matches('#page .inp'))render(false);if(page==='market'&&V.ms==='trades')PG.market.fill()},350)}
+function celebrate(a){const go=()=>{if(opening||$('#open'))return setTimeout(go,900);burst(innerWidth/2,innerHeight/3,{c:GOLD,n:40,s:12,sq:1,g:.2});SFX.win(1);vib([40,60,120]);modal(`<div style="text-align:center;display:grid;gap:12px;justify-items:center;padding:14px"><svg width="92" height="92"><use href="#mark"/></svg><span class="badge g">Collection complète</span><h1>${esc(a.name)}</h1><p class="mut">Les ${a.cards.length} cartes sont à toi.</p><button class="btn gold" data-act="close">Continuer</button></div>`)};go()}
+function dots(){const c=claimable().length,t=Object.values(trT||{}).some(x=>x.st==='p');$$('#nav button').forEach((b,i)=>{const on=NAV[i][0]==='quests'?c:NAV[i][0]==='market'?t:0;b.querySelector('.dot')?.remove();if(on)b.insertAdjacentHTML('beforeend','<i class="dot"></i>')})}
+const doing=new Set;const once=async(id,f)=>{if(doing.has(id))return;doing.add(id);try{return await f()}catch(e){console.warn(e);setTimeout(()=>doing.delete(id),20000)}};
+function onMail(m){for(const [id,x] of Object.entries(m||{}))once(id,async()=>{if(await T.collect(id,x)){flyCoins([innerWidth/2,innerHeight/2]);toast(x.t==='s'?`${esc(BYK[x.k]?.name||'Carte')} vendue : +${N(x.n)} pièces`:`Cadeau : +${N(x.n)} pièces`,'var(--gold)')}})}
+function onTr(m){trF=m||{};for(const [id,t] of Object.entries(trF))if(t.st!=='p')once(id,async()=>{if(await T.closeTrade(id,t)){if(t.st==='a'){SFX.win(1);toast(`${esc(t.tn)} a accepté ton échange`,'var(--ok)')}else toast(`${esc(t.tn)} a refusé, tes cartes sont revenues`)}});if(ready){dots();if(page==='market'&&V.ms==='trades')PG.market.fill()}}
+/* admin : publie prix et réglages, que les règles Firebase utilisent pour vérifier chaque écriture */
+async function publish(){const cfg={bMs:BMS,bMax:BMAX,price:CONFIG.BOOSTER_PRIX,ratio:CONFIG.RECYCLE_RATIO,min:CONFIG.VENTE_MIN,max:CONFIG.VENTE_MAX,fee:CONFIG.COMMISSION,shopMul:CONFIG.BOUTIQUE_MULT,dMax:Math.max(...Object.values(DQ).map(q=>q.p)),wMax:Math.max(...Object.values(WQ).map(q=>q.p)),ach:Object.fromEntries(ACH.map(a=>[a.id,a.p]))};cfg.v=hashKey(JSON.stringify(cfg)+CARDS.map(c=>c.k+price(c)).join());const o=await db.get('config');if(o?.v===cfg.v)return;await db.update({config:cfg,catalog:Object.fromEntries(CARDS.map(c=>[c.k,price(c)]))});if(!db.demo)toast('Réglages et catalogue publiés','var(--ok)')}
+
+/* ================= CONNEXION ================= */
+const boot=(p,m)=>{$('#bootp').style.setProperty('--p',p);if(m!==undefined)$('#bootm').textContent=m};
+const unboot=()=>$('#boot').classList.add('out');
+const AE={'auth/invalid-email':'Cette adresse email n’est pas valide.','auth/email-already-in-use':'Un compte existe déjà avec cet email.','auth/weak-password':'Mot de passe trop court : 6 caractères minimum.','auth/invalid-credential':'Email ou mot de passe incorrect.','auth/invalid-login-credentials':'Email ou mot de passe incorrect.','auth/wrong-password':'Email ou mot de passe incorrect.','auth/user-not-found':'Email ou mot de passe incorrect.','auth/too-many-requests':'Trop d’essais. Attends quelques minutes.','auth/network-request-failed':'Pas de connexion internet.','auth/operation-not-allowed':'Cette méthode de connexion n’est pas activée dans Firebase.','auth/unauthorized-domain':'Ajoute ce site dans Firebase > Authentication > Domaines autorisés.','auth/popup-closed-by-user':'Connexion annulée.'};
+function floats(){const p=[[3,8,-14,60],[78,6,12,-50],[10,58,9,-36],[80,56,-10,70]],l=[0,1,2,3].map(r=>POOL[r][Math.random()*POOL[r].length|0]);return `<div id="floats">${p.map(([x,y,r,d],i)=>`<div style="left:${x}%;top:${y}%;--rot:${r}deg;--d:${d}">${cardH(l[i],{tag:'div',img:false,cls:'on'})}</div>`).join('')}</div>`}
+function authUI(mode){const A=$('#auth');A.classList.remove('hide');$('#app').classList.add('hide');unboot();
+ const F={in:['Connexion','Se connecter'],up:['Créer un compte','Créer mon compte'],lost:['Mot de passe oublié','Recevoir le lien'],name:['Choisis ton pseudo','Commencer']}[mode],nm=mode==='up'||mode==='name';
+ A.innerHTML=`${A.fl||=floats()}<div class="in">${logoH('big')}<form class="glass box" novalidate><h2>${F[0]}</h2>${db.demo?'<p class="mut sm" style="margin-top:6px">Mode démo : la partie est enregistrée dans ce navigateur.</p>':''}${nm?'<label class="field"><span>Pseudo (3 à 16 lettres, chiffres ou _)</span><input class="inp" name="n" maxlength="16" autocomplete="nickname"></label>':''}${mode!=='name'?'<label class="field"><span>Email</span><input class="inp" name="e" type="email" autocomplete="email"></label>':''}${mode==='in'||mode==='up'?`<label class="field"><span>Mot de passe</span><input class="inp" name="p" type="password" autocomplete="${mode==='in'?'current':'new'}-password"></label>`:''}<p class="err" role="alert"></p><button class="btn pri lg full">${F[1]}</button>${mode==='in'||mode==='up'?'<button type="button" class="btn full" data-g style="margin-top:10px">Continuer avec Google</button>':''}<div class="row wrap" style="justify-content:center;margin-top:8px">${mode==='name'?(db.demo?'':'<button type="button" class="link" data-act="logout">Se déconnecter</button>'):mode==='in'?'<button type="button" class="link" data-m="up">Créer un compte</button><button type="button" class="link" data-m="lost">Mot de passe oublié</button>':'<button type="button" class="link" data-m="in">J’ai déjà un compte</button>'}</div></form></div>`;
+ const f=$('form',A),er=m=>{$('.err',f).textContent=m;f.classList.remove('shake');void f.offsetWidth;f.classList.add('shake');SFX.bad()};$$('[data-m]',f).forEach(b=>b.onclick=()=>authUI(b.dataset.m));
+ const g=$('[data-g]',f);if(g)g.onclick=async()=>{try{await fa.signInWithPopup(new firebase.auth.GoogleAuthProvider)}catch(e){er(AE[e.code]||'Connexion Google impossible.')}};
+ f.onsubmit=async ev=>{ev.preventDefault();const b=$('.btn.pri',f),n=f.n?.value.trim(),em=f.e?.value.trim();if(nm&&!/^[A-Za-z0-9_]{3,16}$/.test(n))return er('Pseudo : 3 à 16 lettres sans accent, chiffres ou _.');b.classList.add('load');
+  try{if(mode==='in')await fa.signInWithEmailAndPassword(em,f.p.value);if(mode==='lost'){await fa.sendPasswordResetEmail(em);toast('Email envoyé. Regarde aussi dans tes spams.','var(--ok)');return authUI('in')}
+   if(mode==='up'){pendName=n;await fa.createUserWithEmailAndPassword(em,f.p.value)}
+   if(mode==='name'){await create(n);await enter()}}catch(e){pendName=null;er(AE[e.code]||e.message||'Erreur')}finally{b.classList.remove('load')}}}
+let pendName=null;
+async function create(n){const id=n.toLowerCase();if(await db.get('names/'+id))throw Error('Ce pseudo est déjà pris.');try{await db.update({[`names/${id}`]:uid,[U('n')]:n,[U('t')]:TS,[U('c')]:CONFIG.DEPART_PIECES,[U('a')]:Math.ceil(now())-CONFIG.DEPART_BOOSTERS*BMS,[U('x')]:0})}catch(e){throw Error('Création refusée : ce pseudo est peut-être pris, ou les règles Firebase ne sont pas publiées.')}}
+let offs=[];
+async function enter(){boot(.8,'Chargement de ta collection');let first;const got=new Promise(r=>first=r);offs.push(db.on('users/'+uid,v=>{onMe(v);first()}));await got;if(!me?.n)return authUI('name');
+ isAdmin=!!await db.get('admins/'+uid).catch(()=>null);if(isAdmin||db.demo)await publish().catch(e=>console.warn(e));if(!await db.get('config'))modal(`<h2>Dernière étape</h2><p class="mut" style="margin:10px 0">Le jeu n’est pas encore initialisé. Dans la console Firebase, ajoute ton identifiant dans <b>admins</b> avec la valeur <b>true</b>, puis recharge la page.</p><p style="overflow-wrap:anywhere;margin-bottom:14px"><code>${esc(uid)}</code></p><button class="btn pri full" data-act="copyId">Copier l’identifiant</button>`);
+ $('#auth').classList.add('hide');$('#auth').innerHTML='';$('#app').classList.remove('hide');$('#ava').textContent=me.n[0].toUpperCase();ready=true;onMe(me);const [p,a]=location.hash.slice(1).split('/');go(p||'home',a||null,false);boot(1,'');setTimeout(unboot,200);
+ offs.push(db.on('mail/'+uid,onMail),db.on('trades',onTr,{by:'f',eq:uid}),db.on('trades',v=>{trT=v||{};dots();if(page==='market'&&V.ms==='trades')PG.market.fill()},{by:'to',eq:uid}));perf()}
+/* passe seul en graphismes légers si le PC rame */
+function perf(){if(LS.get('lite',null)!==null)return;let n=0,t0=0;setTimeout(()=>{const f=t=>{t0||=t;n++;if(t-t0<2500)requestAnimationFrame(f);else if(!document.hidden&&n/2.5<38)document.documentElement.classList.add('lite')};requestAnimationFrame(f)},2500)}
+const logoH=c=>`<span class="logo ${c||''}"><svg viewBox="0 0 100 100"><use href="#mark"/></svg><b>${esc(GAME_NAME)}</b></span>`;
+
+/* démo : quelques bots pour essayer le marché et les échanges */
+function demoBots(){const R=()=>Math.random(),pick=r=>POOL[r][R()*POOL[r].length|0],u={};['Nova','Kiro','Lumen'].forEach((n,i)=>{const id='bot'+i,c={};for(let j=0;j<70;j++)c[pick([0,1,2,3,3,4,4,5,5,5][R()*10|0]).k]=1;u['names/'+n.toLowerCase()]=id;u['users/'+id]={n,c:9999,cards:c};for(let j=0;j<7;j++){const k=pick([1,2,3,3,4,4,5][j]);u['market/'+pushId()]={s:id,n:n,k:k.k,p:Math.round(price(k)*(.6+R()*1.2)),t:Date.now()-j*6e5}}});return db.update(u)}
+function demoTrades(){setInterval(()=>{for(const [id,t] of Object.entries(db.t.trades||{}))if(t.st==='p'&&t.to.startsWith('bot')&&Date.now()-t.t>4000){const v=l=>Object.values(l).reduce((s,k)=>s+price(BYK[k]),0);db.update({[`trades/${id}/st`]:v(t.g)>=v(t.w)*.8?'a':'r'})}},2000)}
+
+(async()=>{document.title=GAME_NAME;$$('[data-logo]').forEach(e=>e.outerHTML=logoH(e.className.includes('big')?'big':''));$('#nav').innerHTML='<i class="ind"></i>'+NAV.map(([k,t,i])=>`<button data-go="${k}">${ic(i)}<span>${t}</span></button>`).join('');
+ if(LS.get('lite',false))document.documentElement.classList.add('lite');boot(.25,'Chargement');
+ try{if(!FIREBASE_CONFIG){db=new LocalDB;uid='demo';if(!db.t.names)await demoBots();demoTrades();boot(.6);await wait(500);return db.g('users/demo/n')?await enter():authUI('name')}
+  if(!FIREBASE_CONFIG.databaseURL)throw Error('Il manque databaseURL dans FIREBASE_CONFIG : crée une Realtime Database dans la console Firebase, puis recopie la configuration.');
+  const B='https://www.gstatic.com/firebasejs/10.12.2/firebase-';await loadJS(B+'app-compat.js');boot(.45);await Promise.all([loadJS(B+'auth-compat.js'),loadJS(B+'database-compat.js')]);boot(.6);
+  firebase.initializeApp(FIREBASE_CONFIG);fa=firebase.auth();fa.languageCode='fr';db=new FireDB(firebase.database());let off;
+  firebase.database().ref('.info/connected').on('value',s=>{clearTimeout(off);if(!s.val()&&ready)off=setTimeout(()=>toast('Connexion perdue, reconnexion en cours','var(--bad)'),4000)});
+  fa.onAuthStateChanged(async u=>{offs.forEach(f=>f());offs=[];ready=false;me=null;if(!u){uid=null;return authUI('in')}uid=u.uid;try{if(pendName){const n=pendName;pendName=null;try{await create(n)}catch(e){authUI('name');$('.err').textContent=e.message;return}}
+   await enter()}catch(e){console.warn(e);authUI('name');$('.err').textContent=/permission/i.test(e.message)?'Accès refusé : publie les règles Firebase (database.rules.json).':e.message}})
+ }catch(e){boot(1,e.message)}})();
+</script>
+</body>
+</html>
