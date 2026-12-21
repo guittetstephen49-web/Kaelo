@@ -3179,8 +3179,13 @@ void main(){vec2 p=(gl_FragCoord.xy-.5*R)/R.y;float hz=-.17-cam,e=p.y-hz;vec3 c=
  /* image décodée sans mélanger la transparence ; méthode de secours pour les vieux navigateurs */
  const pic=async b=>{try{return await createImageBitmap(b,{premultiplyAlpha:'none',colorSpaceConversion:'none'})}catch{const i=new Image,u=URL.createObjectURL(b);i.src=u;await i.decode();return i}};
  async function load(url){try{const r=await fetch(url,{cache:'force-cache'});if(!r.ok)throw Error(r.status);const im=await pic(await r.blob());SKY.img=im;if(!ok)return;const t=g.createTexture();g.bindTexture(g.TEXTURE_2D,t);g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL,g.NONE);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,im);g.generateMipmap(g.TEXTURE_2D);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.REPEAT);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);atlas=true;bench();SKY.ready?.(im);kick()}catch(e){console.warn('nuages',e.message)}}
- /* on chronomètre trois images une seule fois : une bonne carte graphique dessine le ciel à la définition de l'écran, une petite le dessine moins fin */
- function bench(){if(frozen||document.hidden)return;const r=rdy,x=new Uint8Array(4),end=()=>g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,x);rdy=1;draw();end();const t=performance.now();draw();draw();draw();end();const ms=Math.max(.02,(performance.now()-t)/3);rdy=r;Q=Qm=Math.max(.36,Math.min(1.25,devicePixelRatio||1,Q*Math.sqrt(2.6/ms)));size()}
+ /* vitesse de la carte graphique, mesurée une fois : gm = millisecondes pour un million de points (on compare 1 image et plusieurs, pour ne pas compter l'aller-retour).
+    Une bonne carte dessine le ciel à la définition de l'écran, une petite le dessine moins fin. */
+ let gm=0;const p1=new Uint8Array(4);
+ function bench(){if(frozen||document.hidden)return;const go=n=>{const t=performance.now();for(let i=0;i<n;i++)draw();g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,p1);return performance.now()-t},r=rdy;rdy=1;go(1);const a=go(1),n=a>12?3:9;gm=Math.max(.02,(go(n)-a)/(n-1))/(cv.width*cv.height/1e6);rdy=r;
+  Q=Qm=Math.max(.36,Math.min(1.25,devicePixelRatio||1,Math.sqrt(2.6/(gm*innerWidth*innerHeight/1e6))));size()}
+ /* vrai seulement si c'est la carte graphique qui peine : l'économie d'énergie limite aussi l'écran à 30 images par seconde, sans raison de baisser la qualité */
+ const weak=()=>{if(ok&&!gm)bench();return !ok||gm>4};
  function size(){if(!ok)return;const w=Math.max(2,Math.round((cv.clientWidth||innerWidth)*Q)),h=Math.max(2,Math.round((cv.clientHeight||innerHeight)*Q));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;if(P)draw()}kick()}
  function draw(){const w=cv.width,h=cv.height;g.viewport(0,0,w,h);let c=P.c,k=P.k;if(mix){const x=E.io(Math.min(1,mix.t/mix.d)),L=(a,b)=>a.map((v,i)=>v.map((q,j)=>q+(b[i][j]-q)*x));c=L(mix.A.c,mix.B.c);k=L(mix.A.k,mix.B.k);if(mix.t>=mix.d){P=mix.B;mix=null}}
   const f=(n,...v)=>U[n]&&g['uniform'+v.length+'f'](U[n],...v);f('R',w,h);f('T',S.T);f('cam',S.cam+S.sc);f('trav',S.trav);f('rdy',rdy);f('dim',S.dim);f('veil',S.veil);f('star',S.star);f('sun',S.sx,S.sy);f('fl',S.fx,S.fy,S.fi,S.fw);f('co',S.cx,S.cy,S.cl,S.ci);f('cd',Math.cos(S.ca),Math.sin(S.ca));
@@ -3189,9 +3194,9 @@ void main(){vec2 p=(gl_FragCoord.xy-.5*R)/R.y;float hz=-.17-cam,e=p.y-hz;vec3 c=
  const busy=()=>an.size||mix||(atlas&&rdy<1);
  /* au repos : 30 images par seconde. Pendant un mouvement : tout ce que l'écran peut donner. */
  function loop(t){run=0;if(!ok||document.hidden)return;const dt=last?t-last:34;if(!busy()&&dt<30){kick();return}last=t;step(Math.min(dt,60));draw();adapt(dt);if(!frozen||busy())kick();else last=0}
- function adapt(dt){if(dt>250||frozen)return;if(dt>(busy()?26:44))slow++;else fast++;if(slow+fast>90){if(slow>45&&Q>.3){Q=Math.max(.3,Q*.8);size()}else if(slow<3&&Q<Qm){Q=Math.min(Qm,Q*1.12);size()}slow=fast=0}}
+ function adapt(dt){if(dt>250||frozen)return;if(dt>(busy()?26:44))slow++;else fast++;if(slow+fast>90){if(slow>45&&Q>.3&&weak()){Q=Math.max(.3,Q*.8);size()}else if(slow<3&&Q<Qm){Q=Math.min(Qm,Q*1.12);size()}slow=fast=0}}
  const kick=()=>{if(ok&&!run)run=requestAnimationFrame(loop)};
- return{init,S,col,to,stop,moodTo,setMood,MOODS,hex,kick,get mood(){return(mix?.B||P)?.n},get ok(){return ok},moodNow,
+ return{init,S,col,to,stop,moodTo,setMood,MOODS,hex,kick,weak,get gm(){return gm},get mood(){return(mix?.B||P)?.n},get ok(){return ok},moodNow,
   freeze(v){frozen=v;last=0;kick()},once(){last=0;kick()},get frozen(){return frozen},
   /* la page affichée est à cette altitude ; retour au calme après une ouverture */
   go(alt,veil,d=1100){S.alt=alt;if(fe){const s=document.documentElement.style;s.setProperty('--alt',alt);s.setProperty('--veil',veil)}to('cam',alt,d);to('veil',veil,d*.7)},calm(){stop('sp');S.sp=.02;to('dim',0,600);to('fi',0,450);stop('ci');S.ci=0;to('cam',S.alt,900)},
@@ -3330,7 +3335,7 @@ void main(){vec2 p=(gl_FragCoord.xy-C)/U;float r=length(p),a=atan(p.y,p.x);vec3 
  function spark(x,y,o={}){if(!ok||REDUCED)return;const n=Math.min(o.n||20,400-parts.length);for(let i=0;i<n;i++){const a=o.a!==undefined?o.a+(Math.random()-.5)*(o.w??1):Math.random()*6.283,s=(o.s||7)*(.25+Math.random()*.95),c=o.c[i%o.c.length],q={x:x+(Math.random()-.5)*(o.dx||0),y:y+(Math.random()-.5)*(o.dy||0),vx:Math.cos(a)*s,vy:Math.sin(a)*s+(o.up||0),g:o.g??.10,l:1,d:(o.d||.014)*(.7+Math.random()*.7),z:(o.z||26)*(.4+Math.random()*.9),r:Math.random()*6.28,vr:(Math.random()-.5)*(o.k<0?.4:.05),c:typeof c==='string'?SKY.hex(c):c,k:o.k||1};if(o.to){const R=(o.r||320)*(.6+Math.random()*.7);q.x=x+Math.cos(a)*R;q.y=y+Math.sin(a)*R;q.tx=x;q.ty=y}parts.push(q)}kick()}
  function loop(t){run=0;if(!ok||lost||!cv.isConnected||document.hidden){last=0;return}const dt=last?Math.min(t-last,60):16;const live=want||parts.length||t<hotT;if(!live&&!st.idle){last=0;return}if(!live&&last&&t-last<31){kick();return}last=t;T+=dt/1e3;st.mv?.(dt,T);draw(dt);slowdown(dt);if(want||st.idle||parts.length)kick()}
  /* si l'appareil peine, la scène baisse un peu sa définition */
- let sn=0,sc_=0;function slowdown(dt){if(!want)return;sn++;if(dt>27)sc_++;if(sn>50){if(sc_>28&&qual>.55){qual*=.8;size()}sn=sc_=0}}
+ let sn=0,sc_=0;function slowdown(dt){if(!want)return;sn++;if(dt>27)sc_++;if(sn>50){if(sc_>28&&qual>.55&&SKY.weak()){qual*=.8;size()}sn=sc_=0}}
  const kick=()=>{if(ok&&!run)run=requestAnimationFrame(loop)};
  addEventListener('resize',()=>{if(cv?.isConnected){size();st.mv?.(0,T);draw(0)}});document.addEventListener('visibilitychange',()=>{last=0;kick()});
  return{init,st,mount,size,atlas,back,draw,spark,light,kick,H,D,get ok(){return ok&&!lost},get cv(){return cv},get w(){return W},get h(){return Hh},get t(){return T},
@@ -3731,7 +3736,7 @@ async function enter(){offs.forEach(f=>f());offs=[];boot(.8,'Chargement de ta co
  $('#auth').classList.add('hide');$('#auth').innerHTML='';$('#app').classList.remove('hide');$('#ava').textContent=me.n[0].toUpperCase();picStart();ready=true;onMe(me);const [p,a]=location.hash.slice(1).split('/');go(p||'home',a||null,false);boot(1,'');setTimeout(unboot,200);
  ecoStart();liveStart();frStart();xStart();offs.push(db.on('admins/'+uid,setAdmin));offs.push(db.on('mail/'+uid,onMail),db.on('trades',onTr,{by:'f',eq:uid}),db.on('trades',v=>{trT=v||{};dots();if(page==='market'&&V.ms==='trades')PG.market.fill()},{by:'to',eq:uid}));perf()}
 /* passe seul en graphismes légers si le PC rame */
-function perf(){if(LS.get('lite',null)!==null||SKY.soft)return;let n=0,t0=0,k=0;const go_=()=>{n=0;t0=0;requestAnimationFrame(f)},f=t=>{t0||=t;n++;if(opening||document.hidden)return setTimeout(go_,4000);if(t-t0<2500)return requestAnimationFrame(f);if(n/2.5<30){if(k++)setLite(true);else{SKY.quality(.34);STAGE.quality(.7);setTimeout(go_,600)}}};setTimeout(go_,4000)}
+function perf(){if(LS.get('lite',null)!==null||SKY.soft)return;let n=0,t0=0,k=0;const go_=()=>{n=0;t0=0;requestAnimationFrame(f)},f=t=>{t0||=t;n++;if(opening||document.hidden)return setTimeout(go_,4000);if(t-t0<2500)return requestAnimationFrame(f);if(n/2.5<30&&SKY.weak()){if(k++)setLite(true);else{SKY.quality(.34);STAGE.quality(.7);setTimeout(go_,600)}}};setTimeout(go_,4000)}
 /* le décor démarre pendant l'écran de chargement : le ciel d'abord, la scène 3D ensuite */
 const ASSET='https://guittetstephen49-web.github.io/Kaelo/deco/';
 function startSky(){SKY.S.cam=1.15;SKY.init($('#sky'),ASSET+'ciel.webp');SK=null;SKY.setMood(SKINS[skin()]);SKY.ready=im=>{STAGE.atlas(im);snaps()};
