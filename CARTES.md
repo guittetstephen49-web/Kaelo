@@ -1,6 +1,6 @@
 # Cartes de Kaelo
 
-9751 cartes, 271 animés.
+9782 cartes, 273 animés.
 
 | Animé | Total | Mythique | Légendaire | Épique | Rare | Peu commun | Commun |
 |---|---|---|---|---|---|---|---|

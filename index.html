@@ -2655,6 +2655,22 @@ EPIQUE: Jubei Kirigaya, Eishin Nitobe, Yukari
 RARE: Aoi, Asagiri, Mitsuharu Okumura, Miwako Kirigaya
 PEU COMMUN: Rie Kirigaya, Ryunosuke Okumura, Munemitsu Yanagida, Sawarabi, Hatsune
 COMMUN: Tamaki, Yamamoto, Mizutani, Takashima, Marquis Matsukata
+
+@ Bloom Into You | Yagate Kimi ni Naru
+MYTHIQUE: Yuu Koito, Touko Nanami
+LEGENDAIRE: Sayaka Saeki
+EPIQUE: Seiji Maki, Koyomi Kanou
+RARE: Miyako Kodama, Akari Hyuuga, Riko Hakozaki, Rei Koito
+PEU COMMUN: Suguru Doujima, Mio Nanami, Natsuki Sonomura, Chie Yuzuki, Manaka Yoshida
+COMMUN: Tomoyuki Ichigaya, Serizawa, Midori Igarashi, Hiro, Kuze
+
+@ The Fragrant Flower Blooms With Dignity | Kaoru Hana wa Rin to Saku
+MYTHIQUE: Kaoruko Waguri, Rintaro Tsumugi
+LEGENDAIRE: Subaru Hoshina, Saku Natsusawa
+EPIQUE: Shohei Usami, Ayato Yorita, Madoka Yuzuhara
+RARE: Kyoko Tsumugi, Keiichiro Tsumugi, Makoto Tsukada
+PEU COMMUN: Ayumi Sawatari
+COMMUN: Suzuka Asakura
 </script>
 <script>
 'use strict';
@@ -2811,7 +2827,7 @@ function shopCards(){const d=today(),R=seeded(d*31337);return CONFIG.BOUTIQUE_RA
 const PRE={a:'https://s4.anilist.co/file/anilistcdn/',j:'https://cdn.myanimelist.net/',w:'https://static.wikia.nocookie.net/',k:'https://media.kitsu.app/characters/images/',p:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/'};
 const imgC=LS.get('img',{}), shared={}, pend=new Map(), saveImg=(()=>{let t;return()=>{clearTimeout(t);t=setTimeout(()=>LS.set('img',imgC),800)}})();
 /* images choisies à la main (clé de la carte, fichier AniList) : elles passent avant toutes les sources */
-'gdgqnlk0 b298762-GJdjyPmhS8Ln.png axoqt7cl b298761-EU6Qgcu9AMQc.png yj0uvx7d b405458-QA46EE44Ens6.jpg l0igftgn b405457-YnPjHMlo6ztR.jpg 6nl6fzxh b411392-qYC9Euo5JLCR.jpg rdrztfon b411350-OgvfOBjGnMBL.jpg 4bu7js8t b410854-jqjUZN0RGEJK.png h5hbceic b411794-ygVdpy0Z06sE.png rng4l8nm b414967-VVD7Lw1O42J9.png dacdccga b411393-qYuniIzbJRVu.jpg 1nyrg58l b411937-aq8qTTPwsUg7.jpg c2vto78m b411931-dEhVzNXFMMw6.jpg ftcqldxx b411933-DY4B1QBJRqz6.jpg c88l9trs b411935-WjdliAUvSx5T.jpg 59yu6cgc b411934-nkFDAyK5S28N.jpg'.split(' ').forEach((v,i,l)=>{if(i%2)imgC[l[i-1]]='a:character/large/'+v});
+'gdgqnlk0 b298762-GJdjyPmhS8Ln.png axoqt7cl b298761-EU6Qgcu9AMQc.png yj0uvx7d b405458-QA46EE44Ens6.jpg l0igftgn b405457-YnPjHMlo6ztR.jpg 6nl6fzxh b411392-qYC9Euo5JLCR.jpg rdrztfon b411350-OgvfOBjGnMBL.jpg 4bu7js8t b410854-jqjUZN0RGEJK.png h5hbceic b411794-ygVdpy0Z06sE.png rng4l8nm b414967-VVD7Lw1O42J9.png dacdccga b411393-qYuniIzbJRVu.jpg 1nyrg58l b411937-aq8qTTPwsUg7.jpg c2vto78m b411931-dEhVzNXFMMw6.jpg ftcqldxx b411933-DY4B1QBJRqz6.jpg c88l9trs b411935-WjdliAUvSx5T.jpg 59yu6cgc b411934-nkFDAyK5S28N.jpg pzc5ksoz b123528-q3SR8wyDPTCe.png p0lb8xqg b123529-XSxpzTGWAq2a.png 3855542y b123530-i2u0KClGP7IM.png nwrhdva4 b128067-8Etz536mz22x.jpg jwetstd5 b127273-Z8nDMPDBAA89.png yc9e54eu b128561-TWh3PyMtgBYu.jpg vt7mh2n0 b128103-QcKJvyKPKMFS.jpg cr1ymux0 b128562-s9PzHbFkkSEt.jpg 868dej9e b128564-7uH6UpqE8k8g.png gp9sufyx b128563-pgBXP0w8X5L4.png h102ppbn b154100-BGzcP7O5Rjr0.png wi56g4x9 b154096-pxZXiNN7ruiF.jpg n9hv7yfc b154099-SgN6KkZHO5cl.png ov6hho5k b154097-QvtFi3XkWEw4.jpg 59rbiezt b154103-lcYetDREdomb.jpg fp28jiey b142096-lo7rEhItw7jQ.jpg tcq2ap2b b154102-tHFF8Frk4kYV.jpg 5nifje7s b154101-17DIzCN4XJJg.jpg 0teskm0j b154087-OM1PQkDBU3LO.jpg v26r9h23 b268676-aQmqvqj0DNoJ.png ruomyrmb b268677-APMPGH67QqPr.jpg izswq4yr b270095-Z5KpvacVXp1S.jpg l4ojg4ma b272241-6NHTwQDIUXQk.png 2dhdiacd b272240-1okw3miy0dPX.png 25piigzi b272243-i9xYmuUQaI3q.png bgnuadhq b312197-fVxaGSxid7oF.png 1ef1nqch b286245-iZhNiS29Mw2B.jpg qcvbdy6q b299398-Xs4z2ZR8lywB.png vea0tkl7 b286246-AC7LfzvbhWl3.png 2wvzmur3 b312259-lVFZJJ0cjLTA.png dbyzr9dk b312260-4YsLvZoIhitx.png'.split(' ').forEach((v,i,l)=>{if(i%2)imgC[l[i-1]]='a:character/large/'+v});
 const packU=u=>{const x=u&&/[?&]path-prefix=([a-z-]+)/.exec(u);if(x&&u.startsWith(PRE.w))return 'w:-'+x[1]+'/'+u.slice(PRE.w.length).split(/\?|\/revision\//)[0];for(const k in PRE)if(u&&u.startsWith(PRE[k]))return k+':'+u.slice(PRE[k].length).split(/\?|\/revision\//)[0];return null};
 const unpackU=s=>s&&s.startsWith('w:-')?PRE.w+s.slice(s.indexOf('/')+1)+'/revision/latest/scale-to-width-down/460?path-prefix='+s.slice(3,s.indexOf('/')):s&&s[1]===':'?PRE[s[0]]+s.slice(2)+(s[0]==='w'?'/revision/latest/scale-to-width-down/460':''):null;
 const toks=s=>slug(s).split('-').map(t=>t.replace(/ou|oo|oh$/g,'o').replace(/uu/g,'u').replace(/l/g,'r')).filter(Boolean);
