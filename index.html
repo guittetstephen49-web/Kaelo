@@ -15,14 +15,17 @@
    ===================================================================== */
 const GAME_NAME = "Kaelo";
 
-// Colle ici la firebaseConfig de ton projet (console Firebase > Paramètres > Tes applications).
-// Il faut la ligne databaseURL (Realtime Database). null = mode démo local.
-const FIREBASE_CONFIG = null;
-/* Exemple :
+// Projet Firebase du jeu (valeurs publiques : ce sont les règles qui protègent la base).
+// Mets null à la place pour revenir au mode démo local.
 const FIREBASE_CONFIG = {
-  apiKey: "...", authDomain: "...", databaseURL: "https://....firebasedatabase.app",
-  projectId: "...", appId: "..."
-};*/
+  apiKey: "AIzaSyD2bz8h1oVyTJFP2Lz4JctoOYshQA4_P_4",
+  authDomain: "kaelo-45f36.firebaseapp.com",
+  databaseURL: "https://kaelo-45f36-default-rtdb.firebaseio.com",
+  projectId: "kaelo-45f36",
+  storageBucket: "kaelo-45f36.firebasestorage.app",
+  messagingSenderId: "385785105893",
+  appId: "1:385785105893:web:e9e145e6eabe17b4c5b30c"
+};
 
 const CONFIG = {
   // Mythique, Légendaire, Épique, Rare, Peu commun, Commun
