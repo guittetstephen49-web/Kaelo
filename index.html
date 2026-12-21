@@ -2736,8 +2736,8 @@ function shopCards(){const d=today(),R=seeded(d*31337);return CONFIG.BOUTIQUE_RA
 /* ================= IMAGES (wikis Fandom et PokéAPI, puis Kitsu, puis AniList) ================= */
 const PRE={a:'https://s4.anilist.co/file/anilistcdn/',j:'https://cdn.myanimelist.net/',w:'https://static.wikia.nocookie.net/',k:'https://media.kitsu.app/characters/images/',p:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/'};
 const imgC=LS.get('img',{}), shared={}, pend=new Map(), saveImg=(()=>{let t;return()=>{clearTimeout(t);t=setTimeout(()=>LS.set('img',imgC),800)}})();
-const packU=u=>{for(const k in PRE)if(u&&u.startsWith(PRE[k]))return k+':'+u.slice(PRE[k].length).split(/\?|\/revision\//)[0];return null};
-const unpackU=s=>s&&s[1]===':'?PRE[s[0]]+s.slice(2)+(s[0]==='w'?'/revision/latest/scale-to-width-down/460':''):null;
+const packU=u=>{const x=u&&/[?&]path-prefix=([a-z-]+)/.exec(u);if(x&&u.startsWith(PRE.w))return 'w:-'+x[1]+'/'+u.slice(PRE.w.length).split(/\?|\/revision\//)[0];for(const k in PRE)if(u&&u.startsWith(PRE[k]))return k+':'+u.slice(PRE[k].length).split(/\?|\/revision\//)[0];return null};
+const unpackU=s=>s&&s.startsWith('w:-')?PRE.w+s.slice(s.indexOf('/')+1)+'/revision/latest/scale-to-width-down/460?path-prefix='+s.slice(3,s.indexOf('/')):s&&s[1]===':'?PRE[s[0]]+s.slice(2)+(s[0]==='w'?'/revision/latest/scale-to-width-down/460':''):null;
 const toks=s=>slug(s).split('-').map(t=>t.replace(/ou|oo|oh$/g,'o').replace(/uu/g,'u').replace(/l/g,'r')).filter(Boolean);
 function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=c}return p[b.length]}
 /* score de correspondance : ordre des mots libre, accents ignorés, alias entre parenthèses, petites fautes */
@@ -2754,9 +2754,12 @@ async function gPump(){if(gRun)return;gRun=true;while(gJobs.length){const t=Date
    if(x.status===429){gStop=Date.now()+(+(x.headers.get('Retry-After')||60))*1e3;throw Error('429')}if(x.status===404)j.ok(null);else if(!x.ok)throw Error(x.status);else j.ok((await x.json()).data)}
   catch(e){gStop=Math.max(gStop,Date.now()+3e3);if(++j.n<3)gJobs.unshift(j);else j.ko(Error('AniList injoignable'))}}gRun=false}
 const names=n=>[n.name.full,...(n.name.alternative||[]),...(n.name.alternativeSpoiler||[])];
-const okImg=u=>u&&!/default\.(jpg|png)|questionmark/.test(u);
+const okImg=u=>u&&!/default\.(jpg|png)|questionmark|\/no[_-]?(pic|image|photo|img)|image_?not|placeholder|disambig|\.svg/i.test(u);
+/* le serveur des wikis renvoie une icône grise de 300×171 à la place d'une image absente : on la refuse et on cherche ailleurs */
+const badU=new Set, isPh=i=>i.src.startsWith(PRE.w)&&i.naturalWidth===300&&i.naturalHeight===171;
+function dropImg(c){badU.add(imgC[c.k]);delete imgC[c.k];hot.delete(c.k);saveImg()}
 function assign(list,nodes){for(const c of list){if(imgC[c.k]?.[1]===':')continue;let b=0,u=null;for(const n of nodes){const s=match(c.name,n.names);if(s>b&&okImg(n.img)){b=s;u=n.img}}if(b>=60)setImg(c,packU(u),true)}}
-function setImg(c,s,share){if(!s)return;imgC[c.k]=s;saveImg();const p=pend.get(c.k);if(p){pend.delete(c.k);p.ok(unpackU(s))}
+function setImg(c,s,share){if(!s||badU.has(s)||!okImg(s))return;imgC[c.k]=s;saveImg();const p=pend.get(c.k);if(p){pend.delete(c.k);p.ok(unpackU(s))}
  // cartes déjà à l'écran avec leurs initiales : l'image arrive aussi chez elles
  $$(`.card[data-k="${c.k}"] .art:not([data-img]):not(.wait)`).forEach(e=>{if(!e.querySelector('img'))showImg(e)});
  if(share&&s[0]!=='p'&&!db.demo&&!shared[c.an.slug]?.[c.k])!noShare[s[0]]&&/^.{3,139}$/.test(s)&&!/[^A-Za-z0-9._\/%:-]/.test(s)&&db.update({[`img/${c.an.slug}/${c.k}`]:s}).catch(()=>{if(s[0]!=='a')noShare[s[0]]=1})}
@@ -2800,8 +2803,8 @@ async function byJikan(a,list){a.jk??=jikan(a).catch(e=>{setTimeout(()=>a.jk=und
 async function rushImg(c){if(imgC[c.k]?.[1]===':')return;delete imgC[c.k];noImg.delete(c.k);if(!shared[c.an.slug])return;await fastImgs([c]);if(left([c]).length)await byName([c],true).catch(()=>{});const p=pend.get(c.k);if(p){pend.delete(c.k);p.ok(null)}}
 /* précharge les images d'un tirage (réseau + décodage) pour qu'elles soient là au moment du retournement */
 const hot=new Map;
-async function preImgs(cs){const u=[...new Set(cs)];await Promise.all([...new Set(u.map(c=>c.an))].map(async a=>{if(!shared[a.slug]){const m=await db.get('img/'+a.slug).catch(()=>null)||{};shared[a.slug]??=m}for(const c of u)if(c.an===a&&shared[a.slug][c.k])setImg(c,shared[a.slug][c.k])}));
- const ready=c=>{const x=unpackU(imgC[c.k]);if(!x||hot.has(c.k))return;const i=new Image;i.referrerPolicy='no-referrer';i.src=x;return i.decode().then(()=>{if(hot.size>120)hot.clear();hot.set(c.k,1)}).catch(()=>{})};
+async function preImgs(cs){const u=[...new Set(cs)];await Promise.all([...new Set(u.map(c=>c.an))].map(async a=>{if(!shared[a.slug]){const m=await db.get('img/'+a.slug).catch(()=>null)||{};shared[a.slug]??=m}for(const c of u)if(c.an===a&&imgC[c.k]?.[1]!==':'&&shared[a.slug][c.k])setImg(c,shared[a.slug][c.k])}));
+ const ready=async c=>{for(let n=0;n<2;n++){const x=unpackU(imgC[c.k]);if(!x||hot.has(c.k))return;const i=new Image;i.referrerPolicy='no-referrer';i.src=x;try{await i.decode()}catch{return}if(!isPh(i)){if(hot.size>120)hot.clear();hot.set(c.k,i);return}dropImg(c);await fastImgs([c]).catch(()=>{})}};
  u.forEach(ready);let l=left(u);if(l.length){await fastImgs(l);u.forEach(ready);l=left(l);if(l.length)await Promise.race([byName(l,true).catch(()=>{}),wait(6e3)])}await Promise.all(u.map(ready))}
 const noImg=new Set; // cartes non possédées introuvables : on ne réessaie qu'une fois obtenues
 let imgQ=[],imgT=0;
@@ -2830,8 +2833,12 @@ function ahead(cs){for(const c of cs)if(imgC[c.k]===undefined&&!noImg.has(c.k))g
 function getImg(c,low){const v=imgC[c.k];if(v?.[1]===':')return Promise.resolve(unpackU(v));if(v&&v[0]==='^'&&today()-v.slice(1)<7||!qty(c.k)&&noImg.has(c.k))return Promise.resolve(null);
  let p=pend.get(c.k);if(!p){p={};p.p=new Promise(r=>p.ok=r);pend.set(c.k,p);p.low=low;imgQ[low?'unshift':'push'](c);clearTimeout(imgT);imgT=setTimeout(pumpImgs,80)}else if(!low&&p.low){p.low=false;const i=imgQ.indexOf(c);if(i>=0){imgQ.splice(i,1);imgQ.push(c)}}return p.p}
 const imgIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){imgIO.unobserve(e.target);showImg(e.target)}}),{rootMargin:'900px'});
-async function showImg(el){const c=BYK[el.closest('.card').dataset.k];el.removeAttribute('data-img');const fast=hot.has(c.k)&&unpackU(imgC[c.k]),slow=setTimeout(()=>el.classList.add('wait'),60),u=fast||await getImg(c);
- if(u&&el.isConnected){const i=new Image;i.alt='';i.decoding='async';i.referrerPolicy='no-referrer';i.src=u;if(!fast)i.onerror=()=>{i.onerror=null;i.src=u+'?r=1'};if(imgC[c.k]?.[0]==='p')i.className='mon';if(fast){i.classList.add('ok');i.style.transition='none'}try{if(!fast)await i.decode().catch(()=>wait(900).then(()=>i.decode()));el.append(i);if(!fast)requestAnimationFrame(()=>requestAnimationFrame(()=>i.classList.add('ok')))}catch{}}clearTimeout(slow);el.classList.remove('wait')}
+async function showImg(el){const c=BYK[el.closest('.card').dataset.k];el.removeAttribute('data-img');const v0=imgC[c.k];if(v0?.[1]===':'&&(!okImg(v0)||badU.has(v0)))dropImg(c);const fast=hot.has(c.k)&&unpackU(imgC[c.k]),slow=setTimeout(()=>el.classList.add('wait'),60);let u=fast||await getImg(c);
+ for(let n=0;u&&n<3&&el.isConnected;n++){const i=new Image;i.alt='';i.decoding='async';i.referrerPolicy='no-referrer';i.src=u;if(imgC[c.k]?.[0]==='p')i.className='mon';if(fast){i.classList.add('ok');i.style.transition='none';el.append(i);break}
+  try{await i.decode().catch(()=>wait(900).then(()=>{i.src=u+(u.includes('?')?'&':'?')+'r=1';return i.decode()}))}catch{break}
+  if(isPh(i)){if(unpackU(imgC[c.k])===u){dropImg(c);await fastImgs([c]).catch(()=>{})}u=unpackU(imgC[c.k]);continue}
+  if(!el.querySelector('img')){el.append(i);requestAnimationFrame(()=>requestAnimationFrame(()=>i.classList.add('ok')))}break}
+ clearTimeout(slow);el.classList.remove('wait')}
 const watchImgs=r=>$$('.art[data-img]',r).forEach(e=>imgIO.observe(e));
 new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1&&(n.querySelector('.art[data-img]')))watchImgs(n)}).observe(document.body,{childList:true,subtree:true});
 
