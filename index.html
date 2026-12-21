@@ -328,6 +328,10 @@ input[type=range]{width:100%;accent-color:var(--a1);height:34px}
 #fuse .ft{position:absolute;left:0;right:0;bottom:max(4dvh,18px);display:grid;justify-items:center;gap:4px;text-align:center;padding:0 16px;opacity:0;transform:translateY(26px);transition:.55s var(--out);pointer-events:none;z-index:4}#fuse .ft h1{font-size:clamp(28px,7vw,46px);overflow-wrap:anywhere}#fuse .ft .btn{margin-top:12px}#fuse.done .ft{opacity:1;transform:none;pointer-events:auto}#fuse.done .fs{transform:translateY(-11dvh)}
 .xc.r0 .holo{opacity:.3}.xc .art.xa{background:radial-gradient(120% 80% at 30% 18%,color-mix(in srgb,var(--ca) 62%,#120f26),#120f26 78%)}.xc .art.xb{background:radial-gradient(120% 80% at 70% 18%,color-mix(in srgb,var(--cb) 62%,#120f26),#120f26 78%)}
 .xc .art img{object-position:50% 2%}
+#fuse .core,#fuse .fg,#fuse .rays,#fuse .flash{will-change:transform,opacity}#fuse .mini .scr,#fuse .mini .meta,#fuse .mini .gem,#fuse .mini .qty,#fuse .mini .cf::after,#fuse .mini .art::before{display:none}#fuse .mini .ci,#fuse .fa .ci,#fuse .fb .ci{box-shadow:none}#fuse .mini .cf{background:var(--rc)}
+#fuse .rays{width:120vmax;height:120vmax;margin:-60vmax;-webkit-mask:none;mask:none;background:repeating-conic-gradient(from 0deg,rgba(143,123,255,.34) 0 7deg,transparent 7deg 20deg)}#fuse:not(.done) .seam::after{display:none}
+/* pendant la fusion, le reste de la page ne se dessine plus */
+.fz #app,.fz #bg{display:none}
 </style>
 </head>
 <body>
@@ -3349,9 +3353,9 @@ function xSee(id){const x=XC[id];if(!xOK(x))return;const A=BYK[x.a],B=BYK[x.b],m
   if(k==='del'&&await ask('Supprimer ce Crossover ?','La carte disparaît et le duo redevient libre.','Supprimer')&&await adm(b,{['cross/'+id]:null},`Crossover supprimé : ${x.n}`)){delete XC[id];end({},'Supprimé')}})}
 /* ---- la grande animation de fusion ---- */
 async function xShow(A,B,x,sac,job){opening=true;const o=document.createElement('div');o.id='fuse';const [ca,cb]=xCol(A,B);o.style.cssText=`--ca:${ca};--cb:${cb}`;
- o.innerHTML=`<div class="fg a"></div><div class="fg b"></div><div class="fs"><i class="core"></i><div class="fa">${cardH(A,{tag:'div'})}</div><div class="fb">${cardH(B,{tag:'div'})}</div><div class="ff">${crossH(x,{tag:'div',cls:'big'})}</div></div><div class="ft"><h1>${esc(x.n)}</h1><p>${esc(short(A))} × ${esc(short(B))}</p><p class="sm">Exemplaire 1/1 · créé par ${esc(me.n)}</p><button class="btn pri lg">Continuer</button></div>`;document.body.append(o);$$('.art[data-img]',o).forEach(showImg);
+ o.innerHTML=`<div class="fg a"></div><div class="fg b"></div><div class="fs"><i class="core"></i><div class="fa">${cardH(A,{tag:'div'})}</div><div class="fb">${cardH(B,{tag:'div'})}</div><div class="ff">${crossH(x,{tag:'div',cls:'big'})}</div></div><div class="ft"><h1>${esc(x.n)}</h1><p>${esc(short(A))} × ${esc(short(B))}</p><p class="sm">Exemplaire 1/1 · créé par ${esc(me.n)}</p><button class="btn pri lg">Continuer</button></div>`;document.body.append(o);document.documentElement.classList.add('fz');$$('.art[data-img]',o).forEach(showImg);
  const q=s=>$(s,o),st=q('.fs'),a=q('.fa'),b=q('.fb'),f=q('.ff'),core=q('.core'),an=(e,k,t,z={})=>e.animate(k,{duration:REDUCED?1:t,fill:'both',easing:'cubic-bezier(.2,.8,.2,1)',...z}).finished;
- let res=null,bad=null;job.then(r=>res=r,e=>bad=e).finally(()=>res??=false);const out=()=>{o.style.transition='opacity .35s';o.style.opacity=0;setTimeout(()=>o.remove(),360);opening=false};
+ let res=null,bad=null;job.then(r=>res=r,e=>bad=e).finally(()=>res??=false);const out=()=>{o.style.transition='opacity .35s';o.style.opacity=0;setTimeout(()=>o.remove(),360);opening=false;document.documentElement.classList.remove('fz')};
  try{const W=st.offsetWidth,gap=Math.min(W*.72,innerWidth*.27),c0=()=>{const r=st.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]};
  // 1. les deux cartes entrent, chacune de son côté
  SFX.flip();setTimeout(()=>SFX.flip(),160);an(q('.fg.a'),[{opacity:0,transform:'translateX(-40%)'},{opacity:1,transform:'none'}],900);an(q('.fg.b'),[{opacity:0,transform:'translateX(40%)'},{opacity:1,transform:'none'}],900);
