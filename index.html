@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#07070f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kaelo">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="https://guittetstephen49-web.github.io/Kaelo/icon-192.png">
 <title>Kaelo</title>
 <meta name="description" content="Jeu de cartes à collectionner : ouvre des boosters, complète tes animés, vends et échange.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M52 2 78 34 60 98 34 72Z' fill='%237c5cff'/%3E%3Cpath d='M52 2 78 34 54 44Z' fill='%236fe6f7'/%3E%3Cpath d='M26 22 38 40 24 78 8 50Z' fill='%23ff4fd8'/%3E%3C/svg%3E">
@@ -43,6 +48,11 @@ const CONFIG = {
   BOUTIQUE_MULT: 2, BOUTIQUE_RARETES: [1, 2, 2, 3, 3, 4], // la 1re carte devient Mythique 1 jour sur 4
   DEPART_PIECES: 500, DEPART_BOOSTERS: 5, // maximum accepté par les règles : 500 et 5
 };
+
+/* Appli installable : la fiche est fabriquée ici pour marcher à la bonne adresse (kaelotcg.web.app ou GitHub Pages). */
+(()=>{const b=location.origin+location.pathname,I='https://guittetstephen49-web.github.io/Kaelo/icon-',l=document.createElement('link');l.rel='manifest';
+l.href='data:application/manifest+json,'+encodeURIComponent(JSON.stringify({id:b,name:GAME_NAME,short_name:GAME_NAME,description:'Jeu de cartes à collectionner',lang:'fr',start_url:b,scope:b,display:'standalone',background_color:'#07070f',theme_color:'#07070f',icons:[192,512].flatMap(s=>['any','maskable'].map(p=>({src:I+s+'.png',sizes:s+'x'+s,type:'image/png',purpose:p})))}));document.head.append(l)})();
+let installEv=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;document.querySelector('#inst')?.classList.remove('hide')});addEventListener('appinstalled',()=>{installEv=null;document.querySelector('#inst')?.classList.add('hide')});
 </script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
@@ -297,6 +307,11 @@ input[type=range]{width:100%;accent-color:var(--a1);height:34px}
 /* panneau admin */
 .apl{width:100%;text-align:left;cursor:pointer}.apl .ava{flex:none}.akv{grid-template-columns:repeat(auto-fill,minmax(145px,1fr));margin-bottom:14px}.akv b{font-size:19px}.atop{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-top:14px}.atop .panel+.panel{margin-top:0}
 #ban{position:fixed;inset:0;z-index:200;background:#07060f;display:grid;place-items:center;text-align:center;padding:24px}
+
+/* amis */
+#frb{position:relative}.dot{pointer-events:none}#frb .dot{top:0;left:auto;right:0}.on:is(i){display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ok);margin-right:6px}
+.fid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}.fi1{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;text-align:center;padding:12px;border-radius:var(--rad2);background:var(--panel)}.fi1>.btn{grid-column:1/-1}
+@media(max-width:480px){#stk .mut,#stk span+span{display:none}#top{gap:6px}}
 </style>
 </head>
 <body>
@@ -308,6 +323,7 @@ input[type=range]{width:100%;accent-color:var(--a1);height:34px}
     <span class="logo" data-logo></span>
     <button class="pill num" id="stk" data-go="home" aria-label="Boosters disponibles"></button>
     <button class="pill num" id="coins" data-go="shop" aria-label="Mes pièces"><svg class="coin"><use href="#coin"/></svg><span id="cval">0</span></button>
+    <button class="ava gear" id="frb" data-go="friends" aria-label="Amis"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.800 19.500c.4-3.700 2.900-5.700 6.200-5.700s5.800 2 6.200 5.700M15.800 4.900a3.400 3.400 0 0 1 0 6.200M17.800 14.300c2 .7 3.200 2.500 3.400 5.200"/></svg></button>
     <button class="ava gear" data-go="settings" aria-label="Paramètres"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.800v3M12 18.200v3M2.800 12h3M18.200 12h3M5.500 5.500l2.100 2.100M16.400 16.400l2.100 2.100M18.500 5.500l-2.100 2.100M7.600 16.400l-2.100 2.100"/></svg></button>
     <button class="ava" id="ava" data-go="profile" aria-label="Mon profil"></button>
   </header>
@@ -3041,6 +3057,7 @@ PG.settings={h(){return `<div class="hd"><h1>Paramètres</h1></div>${demoNote()}
  <section class="glass panel"><h2>Pseudo</h2><form id="fn"><label class="field"><span>Nouveau pseudo (3 à 16 lettres sans accent, chiffres ou _)</span><input class="inp" name="n" maxlength="16" value="${esc(me.n)}" autocomplete="off"></label><p class="err" role="alert"></p><button class="btn pri">Changer mon pseudo</button></form></section>
  ${isG()?'':`<section class="glass panel"><h2>Mot de passe</h2><form id="fp"><input class="hide" name="u" autocomplete="username" value="${esc(me.n)}"><label class="field"><span>Mot de passe actuel</span><input class="inp" name="o" type="password" autocomplete="current-password"></label><label class="field"><span>Nouveau mot de passe (6 caractères minimum)</span><input class="inp" name="p" type="password" autocomplete="new-password"></label><label class="field"><span>Confirme le nouveau mot de passe</span><input class="inp" name="c" type="password" autocomplete="new-password"></label><p class="err" role="alert"></p><button class="btn pri">Changer mon mot de passe</button></form></section>`}
  <section class="glass panel"><h2>Réglages</h2><label class="sw"><input type="checkbox" id="s1" ${snd?'checked':''}><i></i> Sons</label><label class="sw"><input type="checkbox" id="s2" ${skip?'checked':''}><i></i> Passer l’animation des boosters</label>${canGyro()?`<label class="sw"><input type="checkbox" id="s4" ${gyroOn?'checked':''}><i></i> Incliner les cartes avec le téléphone</label>`:''}<label class="sw"><input type="checkbox" id="s3" ${document.documentElement.classList.contains('lite')?'checked':''}><i></i> Graphismes légers (petit PC)</label></section>
+ ${matchMedia('(display-mode:standalone)').matches||navigator.standalone?'':`<section class="glass panel"><h2>Installer ${GAME_NAME}</h2><p class="mut sm" style="margin:6px 0 12px">Le jeu s’ouvre en plein écran depuis son icône, comme une appli. Si le bouton n’apparaît pas : menu du navigateur, puis « Ajouter à l’écran d’accueil » ou « Installer ».</p><button class="btn pri ${installEv?'':'hide'}" id="inst" data-act="install">Installer</button></section>`}
  <section class="glass panel"><h2>Compte</h2><p class="mut sm" style="margin:6px 0 12px;overflow-wrap:anywhere">Identifiant : ${esc(uid)}</p><div class="row wrap"><button class="btn s" data-act="copyId">Copier l’identifiant</button><button class="btn s bad" data-act="logout">Se déconnecter</button></div></section>`},
  after(){const sub=(id,f)=>{const e=$(id);if(!e)return;e.onsubmit=async ev=>{ev.preventDefault();const b=$('.btn',e),m=$('.err',e);m.textContent='';b.classList.add('load');try{await f(e);SFX.coin()}catch(x){m.textContent=AE[x.code]||(/permission/i.test(x.message)?'Refusé : ce pseudo vient peut-être d’être pris.':x.message)||'Erreur';e.classList.remove('shake');void e.offsetWidth;e.classList.add('shake');SFX.bad()}finally{b.classList.remove('load')}}};
   sub('#fn',async e=>{const n=e.n.value.trim();if(n===me.n)throw Error('C’est déjà ton pseudo.');await rename(n);$('#ava').textContent=n[0].toUpperCase();toast('Pseudo changé : '+esc(n),'var(--ok)')});
@@ -3068,6 +3085,7 @@ const ACT={
  unlist:async e=>{const id=e.dataset.id;if(await act(e,T.unlist(id,mine[id]),'Cette carte est déjà vendue.'))toast('Carte rendue à ta collection');PG.market.after()},
  trNew:()=>tradeM(),trYes:async e=>{const t=trT[e.dataset.id];if(await act(e,T.answer(e.dataset.id,t,true),'Échange impossible.')){burst(innerWidth/2,innerHeight/2,{c:RAIN,n:36,s:10});SFX.win(1);toast('Échange conclu','var(--ok)')}},trNo:async e=>{if(await act(e,T.answer(e.dataset.id,trT[e.dataset.id],false)))toast('Échange refusé')},trCancel:async e=>{if(await act(e,T.closeTrade(e.dataset.id,trF[e.dataset.id])))toast('Échange annulé, tes cartes sont revenues')},
  delimg:async e=>{const c=BYK[e.dataset.k];delete imgC[c.k];saveImg();if(await act(e,db.update({[`img/${c.an.slug}/${c.k}`]:null}).then(()=>true)))toast('Image retirée du cache')},
+ install:async()=>{const e=installEv;if(!e)return;installEv=null;e.prompt();await e.userChoice;render(false)},
  copyId:()=>navigator.clipboard?.writeText(uid).then(()=>toast('Identifiant copié'),()=>fail('Copie impossible.')),
  logout:async()=>{await fa.signOut();history.replaceState(null,'',location.pathname+location.search);location.reload()},
  aGive:async e=>{const n=$('#an').value.trim().toLowerCase(),v=Math.floor(+$('#av').value),t=V.ag,max=t==='g'?1e6:t==='x'?100:50;if(!/^[a-z0-9_]{3,16}$/.test(n))return fail('Indique un pseudo.');if(!(v>=1&&v<=max))return fail(`Choisis une quantité entre 1 et ${N(max)}.`);if(t==='c'&&!V.ak)return fail('Choisis d’abord une carte.');let to;try{to=await db.get('names/'+n)}catch{}if(!to)return fail('Pseudo introuvable.');if(await adm(e,{[`mail/${to}/${pushId()}`]:{t,n:v,d:TS,...(t==='c'?{k:V.ak}:{})}},`Cadeau à ${n} : ${t==='g'?v+' pièces':t==='x'?pl(v,'booster'):BYK[V.ak].name+' ×'+v}`))toast(`Envoyé à ${esc(n)} : ${t==='g'?N(v)+' pièces':t==='x'?pl(v,'booster'):esc(BYK[V.ak].name)+(v>1?' ×'+v:'')}`,'var(--gold)')},
@@ -3078,15 +3096,17 @@ function picker(root,box,q,l,cb,n){const f=()=>{const s=slug(q.value).replace(/-
 function sellM(c){const lo=Math.ceil(price(c)*CONFIG.VENTE_MIN),hi=Math.floor(price(c)*CONFIG.VENTE_MAX);const e=modal(`<div class="row" style="gap:16px;align-items:start"><div style="width:104px;flex:none">${cardH(c,{tag:'div'})}</div><div class="grow"><h2 style="padding-right:32px">${esc(c.name)}</h2><p class="mut sm">Entre ${N(lo)} et ${N(hi)} pièces</p>${qty(c.k)===1?'<p class="sm" style="color:var(--gold);margin-top:6px">C’est ton seul exemplaire.</p>':''}</div></div><label class="field"><span>Ton prix</span><input class="inp num" id="sp" type="number" min="${lo}" max="${hi}" value="${price(c)}"></label><input type="range" id="sr" min="${lo}" max="${hi}" value="${price(c)}" aria-label="Prix"><p style="margin:8px 0 16px">Tu recevras <b class="num" id="sn" style="color:var(--gold)"></b> après commission.</p><button class="btn pri full" id="sg">Mettre en vente</button>`);
  const p=$('#sp',e),r=$('#sr',e),u=()=>{const v=Math.floor(+p.value),ok=v>=lo&&v<=hi;$('#sn',e).innerHTML=ok?N(Math.floor(v*(1-CONFIG.COMMISSION)+1e-6))+' '+coin:'—';$('#sg',e).disabled=!ok};p.oninput=()=>{r.value=p.value;u()};r.oninput=()=>{p.value=r.value;u()};u();
  $('#sg',e).onclick=async()=>{if(await act($('#sg',e),T.list(c,Math.floor(+p.value)),'Mise en vente refusée.')){$$('.ov').forEach(closeM);toast(`${esc(c.name)} est en vente`,'var(--ok)');if(page==='market')PG.market.after()}}}
-function tradeM(){const e=modal(`<h2>Proposer un échange</h2><form id="tf" class="row" style="margin-top:14px"><input class="inp grow" id="tp" placeholder="Pseudo du joueur" aria-label="Pseudo du joueur" autofocus autocomplete="off"><button class="btn pri">Chercher</button></form>${db.demo?'<p class="sm mut" style="margin-top:8px">En démo, essaie avec le bot Nova.</p>':''}<div id="tb"></div>`,{w:1});
+function tradeM(who='',want=''){const e=modal(`<h2>Proposer un échange</h2><form id="tf" class="row" style="margin-top:14px"><input class="inp grow" id="tp" placeholder="Pseudo du joueur" aria-label="Pseudo du joueur" autofocus autocomplete="off"><button class="btn pri">Chercher</button></form>${db.demo?'<p class="sm mut" style="margin-top:8px">En démo, essaie avec le bot Nova.</p>':''}<div id="tb"></div>`,{w:1});
  $('#tf',e).onsubmit=async ev=>{ev.preventDefault();const n=$('#tp',e).value.trim().toLowerCase();if(!/^[a-z0-9_]{3,16}$/.test(n)||n===me.n.toLowerCase())return fail('Indique le pseudo d’un autre joueur.');const b=$('#tf button',e);b.classList.add('load');let to,hc,hn;try{to=await db.get('names/'+n);if(to)[hc,hn]=await Promise.all([db.get(`users/${to}/cards`),db.get(`users/${to}/n`)])}catch{}b.classList.remove('load');if(!to)return fail('Pseudo introuvable.');
-  const G=new Set,W=new Set,his=CARDS.filter(c=>hc?.[c.k]>0).sort((a,b)=>a.r-b.r),my=owned().sort((a,b)=>a.r-b.r);
+  const G=new Set,W=new Set,his=CARDS.filter(c=>hc?.[c.k]>0).sort((a,b)=>(b.k===want)-(a.k===want)||a.r-b.r),my=owned().sort((a,b)=>a.r-b.r);
   $('#tb',e).innerHTML=`<h3 style="margin:18px 0 8px">Tu donnes <span class="mut num" id="gn">0/3</span></h3><input class="inp" id="gq" type="search" placeholder="Chercher dans tes cartes" aria-label="Chercher dans tes cartes"><div class="pick" id="gp" style="max-height:26dvh;margin-top:8px"></div><h3 style="margin:18px 0 8px">Tu veux de ${esc(hn)} <span class="mut num" id="wn">0/3</span></h3><input class="inp" id="wq" type="search" placeholder="Chercher dans ses cartes" aria-label="Chercher dans ses cartes"><div class="pick" id="wp" style="max-height:26dvh;margin-top:8px"></div><button class="btn pri full" id="tg" disabled style="margin-top:16px">Envoyer la proposition</button>`;
   const tog=(S,O,id)=>(c,el)=>{if(S.has(c.k)){S.delete(c.k);el.classList.remove('sel')}else{if(S.size>=3)return fail('3 cartes maximum de chaque côté.');if(O.has(c.k))return fail('Cette carte est déjà de l’autre côté.');S.add(c.k);el.classList.add('sel')}$(id,e).textContent=S.size+'/3';$('#tg',e).disabled=!G.size||!W.size};
   picker(e,$('#gp',e),$('#gq',e),my,tog(G,W,'#gn'),qty);picker(e,$('#wp',e),$('#wq',e),his,tog(W,G,'#wn'),k=>hc[k]);
-  $('#tg',e).onclick=async()=>{if(await act($('#tg',e),T.propose(to,hn,[...G],[...W]),'Proposition refusée.')){closeM(e);toast('Proposition envoyée. Tes cartes sont mises de côté.','var(--ok)')}}}}
+  $('#tg',e).onclick=async()=>{if(await act($('#tg',e),T.propose(to,hn,[...G],[...W]),'Proposition refusée.')){closeM(e);toast('Proposition envoyée. Tes cartes sont mises de côté.','var(--ok)')}};
+  if(want)$(`#wp .card[data-k="${want}"]`,e)?.click()};
+ if(who){$('#tp',e).value=who;$('#tf',e).requestSubmit()}}
 document.addEventListener('click',e=>{const b=e.target.closest('button,[data-act]');if(b&&b.classList.contains('btn')&&!REDUCED){const r=b.getBoundingClientRect(),s=document.createElement('i');s.className='rip';s.style.left=(e.clientX||r.left)-r.left+'px';s.style.top=(e.clientY||r.top)-r.top+'px';b.append(s);setTimeout(()=>s.remove(),500)}if(b)SFX.tap();
- const g=e.target.closest('[data-go]');if(g)return go(g.dataset.go);const a=e.target.closest('[data-act]');if(a&&ACT[a.dataset.act])ACT[a.dataset.act](a,e)});
+ const g=e.target.closest('[data-go]');if(g)return go(g.dataset.go,g.dataset.a||null);const a=e.target.closest('[data-act]');if(a&&ACT[a.dataset.act])ACT[a.dataset.act](a,e)});
 document.addEventListener('change',e=>{if(e.target.id==='skp'){skip=e.target.checked;LS.set('skip',skip)}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeM();if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('.pack[data-act]')){e.preventDefault();openFlow()}});
 
@@ -3139,7 +3159,7 @@ let offs=[];
 async function enter(){offs.forEach(f=>f());offs=[];boot(.8,'Chargement de ta collection');let first;const got=new Promise(r=>first=r);offs.push(db.on('users/'+uid,v=>{onMe(v);first()}));await got;if(!me?.n)return authUI('name');
  setAdmin(await db.get('admins/'+uid).catch(()=>null));if(isAdmin||db.demo)await publish().catch(e=>{console.warn(e);fail('Réglages non publiés : vérifie les règles Firebase.')});const onCfg=v=>{hasCfg=!!v;const n=v?.nb||2809;if(n!==LIVE){setLive(n);if(nextPull?.some(c=>c.ord>=n))nextPull=null}};onCfg(await db.get('config'));offs.push(db.on('config',onCfg));if(!hasCfg)modal(`<h2>Dernière étape</h2><p class="mut" style="margin:10px 0">Le jeu n’est pas encore initialisé. Dans la console Firebase, ajoute ton identifiant dans <b>admins</b> avec la valeur <b>true</b>, puis recharge la page.</p><p style="overflow-wrap:anywhere;margin-bottom:14px"><code>${esc(uid)}</code></p><button class="btn pri full" data-act="copyId">Copier l’identifiant</button>`);
  $('#auth').classList.add('hide');$('#auth').innerHTML='';$('#app').classList.remove('hide');$('#ava').textContent=me.n[0].toUpperCase();ready=true;onMe(me);const [p,a]=location.hash.slice(1).split('/');go(p||'home',a||null,false);boot(1,'');setTimeout(unboot,200);
- liveStart();offs.push(db.on('admins/'+uid,setAdmin));offs.push(db.on('mail/'+uid,onMail),db.on('trades',onTr,{by:'f',eq:uid}),db.on('trades',v=>{trT=v||{};dots();if(page==='market'&&V.ms==='trades')PG.market.fill()},{by:'to',eq:uid}));perf()}
+ liveStart();frStart();offs.push(db.on('admins/'+uid,setAdmin));offs.push(db.on('mail/'+uid,onMail),db.on('trades',onTr,{by:'f',eq:uid}),db.on('trades',v=>{trT=v||{};dots();if(page==='market'&&V.ms==='trades')PG.market.fill()},{by:'to',eq:uid}));perf()}
 /* passe seul en graphismes légers si le PC rame */
 function perf(){if(LS.get('lite',null)!==null)return;let n=0,t0=0;setTimeout(()=>{const f=t=>{t0||=t;n++;if(t-t0<2500)requestAnimationFrame(f);else if(!document.hidden&&n/2.5<38)document.documentElement.classList.add('lite')};requestAnimationFrame(f)},2500)}
 const logoH=c=>`<span class="logo ${c||''}"><svg viewBox="0 0 100 100"><use href="#mark"/></svg><b>${esc(GAME_NAME)}</b></span>`;
@@ -3234,6 +3254,40 @@ let NEWS=null,seenT=0;
 function liveStart(){const ping=()=>{if(!document.hidden&&now()-seenT>24e4){seenT=now();db.update({[U('l')]:TS}).catch(()=>{})}};setTimeout(ping,1500);setInterval(ping,6e4);document.addEventListener('visibilitychange',ping);
  const show=()=>{if(!NEWS||NEWS.t<=LS.get('news',0))return;if(opening||$('#open')||$('.ov'))return setTimeout(show,1500);LS.set('news',NEWS.t);modal(`<h2>Annonce</h2><p style="margin:12px 0 18px;white-space:pre-wrap;overflow-wrap:anywhere">${esc(NEWS.m)}</p><button class="btn pri full" data-act="close">Compris</button>`)};
  offs.push(db.on('news',v=>{NEWS=v;show()}),db.on('bans/'+uid,v=>{$('#ban')?.remove();if(!v)return;const o=document.createElement('div');o.id='ban';o.innerHTML=`<div><h1>Compte bloqué</h1><p class="mut" style="margin:12px 0 20px">${v.r?esc(v.r):'Un admin a bloqué ce compte.'}</p><button class="btn" data-act="logout">Se déconnecter</button></div>`;document.body.append(o)}))}
+
+/* ================= AMIS ================= */
+let FR={},FI={},frOK=true; // liste (s : envoyée, r : reçue, a : ami), infos de chaque ami
+const frBy=s=>Object.entries(FR).filter(([,x])=>x.s===s);
+const frReq=(id,n)=>db.update({[`friends/${uid}/${id}`]:{s:'s',n,t:TS},[`friends/${id}/${uid}`]:{s:'r',n:me.n,t:TS}}).then(()=>true);
+const frYes=id=>db.update({[`friends/${uid}/${id}/s`]:'a',[`friends/${id}/${uid}/s`]:'a'}).then(()=>true);
+const frDel=id=>db.update({[`friends/${uid}/${id}`]:null,[`friends/${id}/${uid}`]:null}).then(()=>true);
+async function frInfo(id){const g=p=>db.get(`users/${id}/${p}`).catch(()=>null),[n,l0,cards]=await Promise.all([g('n'),g('l'),g('cards')]),l=l0||await wait(700).then(()=>g('l'));return FI[id]={n:n||FR[id]?.n||'?',l:l||0,cards:cards||{}}}
+/* idées d'échange : un de mes doubles qui lui manque contre un de ses doubles qui me manque, à rareté égale */
+function frIdeas(h,max=6){const out=[];for(const r of RAR){const g=CARDS.filter(c=>c.r===r.i&&qty(c.k)>1&&!(h[c.k]>0)),w=CARDS.filter(c=>c.r===r.i&&h[c.k]>1&&!qty(c.k));for(let i=0;i<Math.min(g.length,w.length)&&out.length<max;i++)out.push([g[i],w[i]])}return out}
+function frDot(){const b=$('#frb');if(!b)return;b.querySelector('.dot')?.remove();if(frBy('r').length)b.insertAdjacentHTML('beforeend','<i class="dot"></i>')}
+PG.friends={h(){if(arg&&FR[arg]?.s==='a')return `<button class="link row" data-go="friends" style="padding-left:0">${ic('back')} Amis</button><div id="fp"><p class="mut">Chargement…</p></div>`;
+ const rq=frBy('r'),sn=frBy('s'),fr=frBy('a'),row=(id,x,b,sub='')=>`<div class="li"><span class="ava">${esc((x.n||'?')[0].toUpperCase())}</span><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(x.n)}</b>${sub}</span>${b}</div>`;
+ return `<div class="hd"><div><h1>Amis</h1><p class="mut sm">Ton pseudo à donner : <b>${esc(me.n)}</b></p></div></div>${frOK?'':'<div class="demo"><b>Bientôt disponible.</b> Les amis seront activés dès que les règles du serveur seront à jour.</div>'}
+ <form id="ff" class="row" style="margin-bottom:18px"><input class="inp grow" id="fq" maxlength="16" placeholder="Pseudo d’un joueur" aria-label="Pseudo d’un joueur" autocomplete="off" autocapitalize="none" spellcheck="false"><button class="btn pri">Ajouter</button></form>
+ ${rq.length?`<h3 style="margin-bottom:8px">Demandes reçues</h3>${rq.map(([id,x])=>row(id,x,`<button class="btn s pri" data-act="frYes" data-id="${id}">Accepter</button><button class="btn s bad" data-act="frNo" data-id="${id}">Refuser</button>`)).join('')}`:''}
+ ${fr.length?`<h3 style="margin:16px 0 8px">Mes amis <span class="mut num">${fr.length}</span></h3><div id="fl">${fr.map(([id,x])=>{const i=FI[id];return row(id,i||x,`<button class="btn s pri" data-act="frTr" data-id="${id}">Échanger</button><button class="btn s" data-go="friends" data-a="${id}">Voir</button>`,`<span class="sm mut num">${i?(now()-i.l<42e4?'<i class="on"></i>':'')+(i.l?ago(i.l):'pas connecté récemment')+' · '+N(Object.values(i.cards).filter(q=>q>0).length)+' cartes':'…'}</span>`)}).join('')}</div>`:rq.length?'':empty('Aucun ami pour l’instant','Ajoute un joueur avec son pseudo : dès qu’il accepte, tu vois ses cartes et tu échanges en un clic.')}
+ ${sn.length?`<h3 style="margin:16px 0 8px">Demandes envoyées</h3>${sn.map(([id,x])=>row(id,x,`<button class="btn s" data-act="frNo" data-id="${id}">Annuler</button>`,'<span class="sm mut">En attente</span>')).join('')}`:''}`},
+ async after(){if(arg&&FR[arg]?.s==='a')return this.one(arg);
+  $('#ff').onsubmit=async e=>{e.preventDefault();const n=$('#fq').value.trim(),b=$('#ff button');if(!PSEUDO.test(n))return fail('Écris un pseudo valide.');if(n.toLowerCase()===me.n.toLowerCase())return fail('C’est ton propre pseudo.');b.classList.add('load');let id,nm;try{id=await db.get('names/'+n.toLowerCase());nm=id&&await db.get(`users/${id}/n`)}catch{}b.classList.remove('load');if(!id||!nm)return fail('Pseudo introuvable.');
+   const s=FR[id]?.s;if(s==='a')return fail(`${esc(nm)} est déjà ton ami.`);if(s==='s')return fail('Demande déjà envoyée.');if(await act(b,s==='r'?frYes(id):frReq(id,nm),'Demande refusée par le serveur.'))toast(s==='r'?`${esc(nm)} est maintenant ton ami`:`Demande envoyée à ${esc(nm)}`,'var(--ok)')};
+  const miss=frBy('a').filter(([id])=>!FI[id]||now()-(FI[id].at||0)>6e4);if(!miss.length)return;await Promise.all(miss.slice(0,60).map(async([id])=>{(await frInfo(id)).at=now()}));if(page==='friends'&&!arg&&!$('#fq')?.value)render(false)},
+ async one(id){const i=await frInfo(id),b=$('#fp');if(!b||arg!==id)return;const own_=CARDS.filter(c=>i.cards[c.k]>0),nw=own_.filter(c=>!qty(c.k)),I=frIdeas(i.cards);
+  b.innerHTML=`<div class="hd"><div><h1>${esc(i.n)}</h1><p class="mut num">${now()-i.l<42e4?'<i class="on"></i>':''}${(i.l?ago(i.l):'pas connecté récemment')} · ${N(own_.length)} cartes · ${N(nw.length)} te manquent</p></div><div class="row wrap"><button class="btn pri" data-act="frTr" data-id="${id}">Proposer un échange</button><button class="btn bad" data-act="frDel" data-id="${id}">Retirer</button></div></div>
+  ${I.length?`<section class="glass panel" style="margin-bottom:18px"><h2>Idées d’échange</h2><p class="mut sm" style="margin:4px 0 12px">Un de tes doubles contre un des siens, de même rareté. Chacun gagne une nouvelle carte.</p><div class="fid">${I.map(([g,w])=>`<div class="fi1"><div>${cardH(g,{act:'insp'})}<span class="sm mut">Tu donnes</span></div>${ic('mkt')}<div>${cardH(w,{act:'insp'})}<span class="sm mut">Tu reçois</span></div><button class="btn s pri" data-act="frGo" data-id="${id}" data-g="${g.k}" data-w="${w.k}">Proposer</button></div>`).join('')}</div></section>`:''}
+  ${seg('fc',[['miss','Me manquent'],['dup','Ses doubles'],['all','Toutes']],V.fc||'miss')}<p class="mut sm" style="margin-bottom:10px">Touche une carte pour la demander en échange.</p><div id="cg"></div>`;
+  const f=V.fc||'miss',l=(f==='all'?own_:f==='dup'?own_.filter(c=>i.cards[c.k]>1):nw).sort((a,b)=>a.r-b.r||a.name.localeCompare(b.name,'fr'));if(l.length)chunked($('#cg'),l,c=>cardH(c,{act:'frC',q:i.cards[c.k]}));else $('#cg').innerHTML=empty('Rien ici',f==='miss'?'Tu as déjà toutes ses cartes.':'Aucune carte dans cette liste.')}};
+Object.assign(ACT,{
+ frYes:async e=>{const x=FR[e.dataset.id];if(await act(e,frYes(e.dataset.id)))toast(`${esc(x.n)} est maintenant ton ami`,'var(--ok)')},frNo:e=>act(e,frDel(e.dataset.id)),
+ frDel:async e=>{const id=e.dataset.id;if(await ask(`Retirer ${esc(FI[id]?.n||FR[id].n)} de tes amis ?`,'Vous pourrez vous rajouter plus tard.','Retirer')&&await act(e,frDel(id)))go('friends')},
+ frTr:e=>tradeM(FI[e.dataset.id]?.n||FR[e.dataset.id].n),frC:e=>tradeM(FI[arg].n,e.dataset.k),
+ frGo:async e=>{const {id,g,w}=e.dataset;if(await act(e,T.propose(id,FI[id].n,[g],[w]),'Échange impossible.')){toast(`Proposition envoyée à ${esc(FI[id].n)}`,'var(--ok)');e.disabled=true;e.textContent='Envoyé'}}
+});
+function frStart(){let first=true;offs.push(db.on('friends/'+uid,v=>{const o=FR;FR=v||{};if(!first)for(const id in FR){if(FR[id].s==='r'&&!o[id]){SFX.coin();toast(`${esc(FR[id].n)} te demande en ami`,'var(--a2)')}if(FR[id].s==='a'&&o[id]?.s==='s'){SFX.win(3);toast(`${esc(FR[id].n)} a accepté ta demande`,'var(--ok)')}}first=false;frDot();if(ready&&page==='friends'&&!$('.ov')){if(!arg)render(false);else if(FR[arg]?.s!=='a')go('friends')}}));db.get('friends/'+uid).then(()=>frOK=true,()=>{frOK=false;if(page==='friends')render(false)})}
 </script>
 </body>
 </html>
