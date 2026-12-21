@@ -3158,7 +3158,7 @@ void main(){vec2 p=(gl_FragCoord.xy-.5*R)/R.y;float hz=-.17-cam,e=p.y-hz;vec3 c=
  /* pénombre pour que l'interface reste lisible */
  float vg=dot(p*vec2(.62,.9),p*vec2(.62,.9));c*=1.-dim;c*=1.-.42*vg;c=mix(c,vec3(.018,.03,.085),veil*(.55+.45*smoothstep(.15,-.5,p.y)));
  c+=(hs(gl_FragCoord.xy*.37)-.5)*.008;gl_FragColor=vec4(c,1.);}`;
- let cv,g,U={},ok=false,rdy=0,atlas=false,Q=.6,run=0,last=0,slow=0,fast=0,frozen=false,onLost;
+ let cv,g,U={},ok=false,rdy=0,atlas=false,Q=.6,Qm=.75,run=0,last=0,slow=0,fast=0,frozen=false,onLost;
  const S={T:0,cam:0,trav:0,sp:.02,dim:0,veil:0,sx:.12,sy:-.03,star:1,fx:0,fy:0,fi:0,fw:6,cx:.5,cy:.3,cl:.3,ci:0,ca:.6,sc:0,alt:0}, col={fc:[1,1,1],cc:[.8,.92,1]};
  let P=null; const an=new Map; // animations en cours : clé -> {a,b,t,d,e}
  const E={io:x=>x<.5?4*x*x*x:1-(-2*x+2)**3/2,out:x=>1-(1-x)**4,in:x=>x*x*x,lin:x=>x};
@@ -3178,7 +3178,9 @@ void main(){vec2 p=(gl_FragCoord.xy-.5*R)/R.y;float hz=-.17-cam,e=p.y-hz;vec3 c=
   U={};for(let i=0,n=g.getProgramParameter(p,g.ACTIVE_UNIFORMS);i<n;i++){const u=g.getActiveUniform(p,i).name;U[u]=g.getUniformLocation(p,u)}ok=true;rdy=0;atlas=false}
  /* image décodée sans mélanger la transparence ; méthode de secours pour les vieux navigateurs */
  const pic=async b=>{try{return await createImageBitmap(b,{premultiplyAlpha:'none',colorSpaceConversion:'none'})}catch{const i=new Image,u=URL.createObjectURL(b);i.src=u;await i.decode();return i}};
- async function load(url){try{const r=await fetch(url,{cache:'force-cache'});if(!r.ok)throw Error(r.status);const im=await pic(await r.blob());SKY.img=im;if(!ok)return;const t=g.createTexture();g.bindTexture(g.TEXTURE_2D,t);g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL,g.NONE);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,im);g.generateMipmap(g.TEXTURE_2D);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.REPEAT);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);atlas=true;SKY.ready?.(im);kick()}catch(e){console.warn('nuages',e.message)}}
+ async function load(url){try{const r=await fetch(url,{cache:'force-cache'});if(!r.ok)throw Error(r.status);const im=await pic(await r.blob());SKY.img=im;if(!ok)return;const t=g.createTexture();g.bindTexture(g.TEXTURE_2D,t);g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL,g.NONE);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,im);g.generateMipmap(g.TEXTURE_2D);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.REPEAT);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);atlas=true;bench();SKY.ready?.(im);kick()}catch(e){console.warn('nuages',e.message)}}
+ /* on chronomètre trois images une seule fois : une bonne carte graphique dessine le ciel à la définition de l'écran, une petite le dessine moins fin */
+ function bench(){if(frozen||document.hidden)return;const r=rdy,x=new Uint8Array(4),end=()=>g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,x);rdy=1;draw();end();const t=performance.now();draw();draw();draw();end();const ms=Math.max(.02,(performance.now()-t)/3);rdy=r;Q=Qm=Math.max(.36,Math.min(1.25,devicePixelRatio||1,Q*Math.sqrt(2.6/ms)));size()}
  function size(){if(!ok)return;const w=Math.max(2,Math.round((cv.clientWidth||innerWidth)*Q)),h=Math.max(2,Math.round((cv.clientHeight||innerHeight)*Q));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;if(P)draw()}kick()}
  function draw(){const w=cv.width,h=cv.height;g.viewport(0,0,w,h);let c=P.c,k=P.k;if(mix){const x=E.io(Math.min(1,mix.t/mix.d)),L=(a,b)=>a.map((v,i)=>v.map((q,j)=>q+(b[i][j]-q)*x));c=L(mix.A.c,mix.B.c);k=L(mix.A.k,mix.B.k);if(mix.t>=mix.d){P=mix.B;mix=null}}
   const f=(n,...v)=>U[n]&&g['uniform'+v.length+'f'](U[n],...v);f('R',w,h);f('T',S.T);f('cam',S.cam+S.sc);f('trav',S.trav);f('rdy',rdy);f('dim',S.dim);f('veil',S.veil);f('star',S.star);f('sun',S.sx,S.sy);f('fl',S.fx,S.fy,S.fi,S.fw);f('co',S.cx,S.cy,S.cl,S.ci);f('cd',Math.cos(S.ca),Math.sin(S.ca));
@@ -3187,13 +3189,13 @@ void main(){vec2 p=(gl_FragCoord.xy-.5*R)/R.y;float hz=-.17-cam,e=p.y-hz;vec3 c=
  const busy=()=>an.size||mix||(atlas&&rdy<1);
  /* au repos : 30 images par seconde. Pendant un mouvement : tout ce que l'écran peut donner. */
  function loop(t){run=0;if(!ok||document.hidden)return;const dt=last?t-last:34;if(!busy()&&dt<30){kick();return}last=t;step(Math.min(dt,60));draw();adapt(dt);if(!frozen||busy())kick();else last=0}
- function adapt(dt){if(dt>250||frozen)return;if(dt>(busy()?26:44))slow++;else fast++;if(slow+fast>90){if(slow>45&&Q>.3){Q=Math.max(.3,Q*.8);size()}else if(slow<3&&Q<.75&&devicePixelRatio*.75>Q){Q=Math.min(.75,Q*1.12);size()}slow=fast=0}}
+ function adapt(dt){if(dt>250||frozen)return;if(dt>(busy()?26:44))slow++;else fast++;if(slow+fast>90){if(slow>45&&Q>.3){Q=Math.max(.3,Q*.8);size()}else if(slow<3&&Q<Qm){Q=Math.min(Qm,Q*1.12);size()}slow=fast=0}}
  const kick=()=>{if(ok&&!run)run=requestAnimationFrame(loop)};
  return{init,S,col,to,stop,moodTo,setMood,MOODS,hex,kick,get mood(){return(mix?.B||P)?.n},get ok(){return ok},moodNow,
   freeze(v){frozen=v;last=0;kick()},once(){last=0;kick()},get frozen(){return frozen},
   /* la page affichée est à cette altitude ; retour au calme après une ouverture */
   go(alt,veil,d=1100){S.alt=alt;if(fe){const s=document.documentElement.style;s.setProperty('--alt',alt);s.setProperty('--veil',veil)}to('cam',alt,d);to('veil',veil,d*.7)},calm(){stop('sp');S.sp=.02;to('dim',0,600);to('fi',0,450);stop('ci');S.ci=0;to('cam',S.alt,900)},
-  scroll(y){const v=Math.min(.12,y*.00009);if(v!==S.sc){S.sc=v;if(!frozen)kick()}},still(ms){step(ms)},paint(){size();draw()},quality(q){Q=q;size()},
+  scroll(y){const v=Math.min(.12,y*.00009);if(v!==S.sc){S.sc=v;if(!frozen)kick()}},still(ms){step(ms)},paint(){size();draw()},quality(q){Q=Qm=q;size()},
   /* éclair de lumière dans les nuages */
   flash(c,i=2.4,x=0,y=0,d=900,w=5){col.fc=typeof c==='string'?hex(c):c;S.fx=x;S.fy=y;S.fw=w;an.delete('fi');S.fi=i;return to('fi',0,d,'out')},
   glow(c,i,d=500,x=0,y=0,w=5){col.fc=typeof c==='string'?hex(c):c;S.fx=x;S.fy=y;S.fw=w;return to('fi',i,d,'out')}}
