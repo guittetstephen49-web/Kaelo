@@ -1,6 +1,6 @@
 # Cartes de Kaelo
 
-9782 cartes, 273 animés.
+9923 cartes, 274 animés.
 
 | Animé | Total | Mythique | Légendaire | Épique | Rare | Peu commun | Commun |
 |---|---|---|---|---|---|---|---|
@@ -425,3 +425,4 @@
 - Dandadan : Ken Takakura → Ken Takakura (Okarun)
 - Bocchi the Rock! : Michiko Gotoh → Gotoh Michiko
 - Sailor Moon : Tuxedo Mask → Mamoru Chiba
+| Zenless Zone Zero | 141 | 9 | 19 | 28 | 22 | 30 | 33 |
