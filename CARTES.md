@@ -1,6 +1,6 @@
 # Cartes de Kaelo
 
-9923 cartes, 274 animés.
+10156 cartes, 275 animés.
 
 | Animé | Total | Mythique | Légendaire | Épique | Rare | Peu commun | Commun |
 |---|---|---|---|---|---|---|---|
@@ -275,6 +275,7 @@
 | Cobra | 15 | 1 | 1 | 3 | 3 | 3 | 4 |
 | TOTAL | 9718 | 634 | 994 | 1518 | 2121 | 2200 | 2251 |
 | Zenless Zone Zero | 141 | 9 | 19 | 28 | 22 | 30 | 33 |
+| Genshin Impact | 233 | 16 | 32 | 41 | 52 | 44 | 48 |
 
 ## Entrées retirées (11)
 
