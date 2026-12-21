@@ -39,6 +39,13 @@
     }
    }
   },
+  "pics": {
+   "$uid": {
+    ".read": "auth!=null",
+    ".write": "((auth!=null&&auth.uid===$uid&&!root.child('bans').child(auth.uid).exists())||(auth!=null&&!newData.exists()&&(auth.uid==='ND0ENP0wk1RWC23zYO7s5FGHlkF2'||root.child('admins').child(auth.uid).val()===true)&&(auth.uid==='ND0ENP0wk1RWC23zYO7s5FGHlkF2'||auth.uid===$uid||!root.child('admins').child($uid).exists())))",
+    ".validate": "newData.isString()&&newData.val().length<17000&&newData.val().matches(/^data:image\\/jpeg;base64,[A-Za-z0-9+\\/=]+$/)"
+   }
+  },
   "bans": {
    ".read": "auth!=null&&(auth.uid==='ND0ENP0wk1RWC23zYO7s5FGHlkF2'||root.child('admins').child(auth.uid).val()===true)",
    "$uid": {
