@@ -243,11 +243,22 @@ input[type=range]{width:100%;accent-color:var(--a1);height:34px}
 @media(min-width:900px){#toasts{top:13px}}
 /* ---- ouverture ---- */
 #open{position:fixed;inset:0;z-index:70;background:radial-gradient(circle at 50% 45%,#1d1546,#07060f 75%);display:grid;place-items:center;overflow:auto;animation:fade .25s;padding:18px}
-#open .pack{width:min(250px,60vw,42dvh);animation:none;touch-action:none;transition:transform .2s}
+#open .pack{width:min(260px,62vw,42dvh);animation:none;touch-action:none;filter:none}
 #open .pw{display:grid;justify-items:center}#open .hint{color:#d5d3ee;text-align:center;margin-top:28px;font-weight:500}
-.half{position:absolute;inset:0}.half.t{clip-path:inset(0 0 88.5% 0)}.half.b{clip-path:inset(11.5% 0 0 0)}
-.slit{position:absolute;left:-4%;right:-4%;top:11%;height:5px;border-radius:9px;background:linear-gradient(90deg,transparent,#fff 20%,var(--gc,#9ff) 60%,#fff);box-shadow:0 0 26px 8px var(--gc,#9ff);transform:scaleX(var(--cut,0));transform-origin:0 50%}
-.torn .half.t{transition:transform .6s var(--out),opacity .6s;transform:translate(46%,-70%) rotate(38deg);opacity:0}.torn .half.b{transition:transform .5s .12s ease-in,opacity .4s .25s;transform:translateY(70%);opacity:0}
+#open .pack{cursor:grab;--c:calc(var(--cut,0)*100%)}#open .pack.grab{cursor:grabbing}#open .pack *{pointer-events:none}
+.half{position:absolute;inset:0}.half.b{clip-path:inset(11.5% 0 0 0)}
+.half.t.rest{clip-path:inset(0 0 88.5% var(--c))}
+.half.t.flap{clip-path:inset(0 calc(100% - var(--c)) 88.5% 0);transform-origin:var(--c) 11.5%;transform:translateY(calc(var(--cut,0)*-3%)) rotate(calc(var(--cut,0)*15deg));filter:brightness(1.12)}
+.rtl .half.t.rest{clip-path:inset(0 var(--c) 88.5% 0)}.rtl .half.t.flap{clip-path:inset(0 0 88.5% calc(100% - var(--c)));transform-origin:calc(100% - var(--c)) 11.5%;transform:translateY(calc(var(--cut,0)*-3%)) rotate(calc(var(--cut,0)*-15deg))}
+.leak{position:absolute;left:3%;right:3%;bottom:88%;height:46%;background:linear-gradient(0deg,rgba(255,255,255,.95),rgba(140,235,255,.55) 22%,rgba(150,120,255,.22) 55%,transparent);transform:scale(var(--cut,0),calc(.25 + var(--cut,0)*.75));transform-origin:0 100%;opacity:calc(var(--cut,0)*1.3);-webkit-mask:linear-gradient(90deg,transparent,#000 12% 88%,transparent);mask:linear-gradient(90deg,transparent,#000 12% 88%,transparent)}.rtl .leak{transform-origin:100% 100%}
+.edge{position:absolute;left:0;right:0;top:11.1%;height:3px;border-radius:9px;background:linear-gradient(90deg,rgba(255,255,255,.65),#fff);box-shadow:0 0 14px 3px rgba(140,235,255,.85);transform:scaleX(var(--cut,0));transform-origin:0 50%}.rtl .edge{transform-origin:100% 50%}
+.guide{position:absolute;left:4%;right:4%;top:11.2%;border-top:2px dashed rgba(255,255,255,.6);transition:opacity .25s}.guide b{position:absolute;left:0;top:-15px;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.28);border:2px solid #fff;box-shadow:0 0 16px rgba(255,255,255,.7);animation:gd 2s ease-in-out infinite}@keyframes gd{0%{left:0;opacity:0}15%{opacity:1}75%{left:calc(100% - 28px);opacity:1}100%{left:calc(100% - 28px);opacity:0}}
+.cutting .guide{opacity:0}.peek{position:absolute;left:6%;right:6%;top:13%;aspect-ratio:5/7;container-type:inline-size}
+.pack.wait .edge{animation:aur .5s infinite alternate}
+.torn .half.t{transition:transform .6s var(--out),opacity .5s;transform:translate(60%,-90%) rotate(55deg)!important;opacity:0}.torn.rtl .half.t{transform:translate(-60%,-90%) rotate(-55deg)!important}
+.torn .half.b{transition:transform .6s cubic-bezier(.5,0,.8,.4),opacity .3s .3s;transform:translateY(85%);opacity:0}.torn .edge,.torn .leak{transition:opacity .3s;opacity:0}
+.torn .peek{transition:transform .65s var(--out);transform:translateY(-4%) scale(1.08)}
+#open .hint{transition:opacity .25s}#open .torn+.hint,#open .wait+.hint{opacity:0}
 .flash{position:fixed;inset:0;background:radial-gradient(circle,#fff,var(--gc,#9ff) 45%,transparent 78%);opacity:0;pointer-events:none;z-index:75}
 .table{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 14px;width:min(560px,100%,calc((100dvh - 230px)*.95))}
 .fc{position:relative;aspect-ratio:5/7;perspective:900px;container-type:inline-size;cursor:pointer;width:100%}
@@ -1054,18 +1065,22 @@ function inspect(k){const c=BYK[k],q=qty(k);if(!shared[c.an.slug])db.get('img/'+
 
 /* ================= OUVERTURE DE BOOSTER ================= */
 const packH=()=>`<div class="pk"><svg viewBox="0 0 100 100"><use href="#mark"/></svg><span class="logo"><b>${esc(GAME_NAME)}</b></span><small>6 cartes</small></div>`;
-let opening=false;
+let opening=false,hasCfg=true;const NOCFG=()=>hasCfg?'Le serveur a refusé l’ouverture. Recharge la page et réessaie.':'Le jeu n’est pas encore lancé : l’admin doit se connecter une fois.';
 async function openFlow(){if(opening)return;const s=stock();if(!s.n&&!(me.x>0))return fail(`Plus de booster. Prochain dans ${mmss(s.left)}.`);
- opening=true;try{if(skip){const r=await act($('#obtn'),openBooster(),'Ouverture refusée par le serveur.');if(r){vib(20);SFX.flip();recap([r])}return}
- const o=document.createElement('div');o.id='open';o.innerHTML=`<button class="x" data-x aria-label="Fermer">${ic('x')}</button><div class="pw"><div class="pack" role="button" tabindex="0" aria-label="Déchirer le booster"><div class="half b">${packH()}</div><div class="half t">${packH()}</div><i class="slit"></i></div><p class="hint">Glisse le doigt en haut du sachet, ou maintiens appuyé</p></div>`;document.body.append(o);
- const p=$('.pack',o);let cut=0,sx=null,hold=0;const set=v=>{cut=clamp(v,0,1);p.style.setProperty('--cut',cut);p.style.transform=`rotate(${Math.sin(cut*40)*cut*2}deg) scale(${1+cut*.05})`};
- const ok=await new Promise(res=>{let done=false;const fin=v=>{if(!done){done=true;clearInterval(hold);res(v)}};$('[data-x]',o).onclick=()=>fin(false);
-  p.onpointerdown=e=>{try{p.setPointerCapture(e.pointerId)}catch{}sx=e.clientX;clearInterval(hold);hold=setInterval(()=>{set(cut+.028);if(cut>=1)fin(true)},25)};
-  p.onpointermove=e=>{if(sx!==null){const d=Math.abs(e.clientX-sx)/p.offsetWidth;if(d>cut)set(d*1.35);if(cut>=1)fin(true)}};p.onpointerup=p.onpointercancel=()=>{sx=null;clearInterval(hold);if(cut<1&&!done){hold=setInterval(()=>{set(cut-.06);if(cut<=0)clearInterval(hold)},25)}};p.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();set(1);fin(true)}}});
+ opening=true;try{if(skip){const r=await act($('#obtn'),openBooster(),NOCFG());if(r){vib(20);SFX.flip();recap([r])}return}
+ const o=document.createElement('div');o.id='open';o.innerHTML=`<button class="x" data-x aria-label="Fermer">${ic('x')}</button><div class="pw"><div class="pack" role="button" tabindex="0" aria-label="Déchirer le booster : glisse vers la droite, ou appuie sur Entrée"><div class="peek">${BACK}</div><i class="leak"></i><div class="half b">${packH()}</div><div class="half t rest">${packH()}</div><div class="half t flap">${packH()}</div><i class="edge"></i><i class="guide"><b></b></i></div><p class="hint">Attrape le haut du sachet et glisse pour le déchirer</p></div>`;document.body.append(o);
+ const p=$('.pack',o);
+ /* déchirure : « goal » suit la souris, « cut » la rattrape en douceur. Elle ne se referme pas quand on relâche. */
+ const ok=await new Promise(res=>{let goal=0,cut=0,base=0,sx=null,dir=0,done=false,last=0;const fin=v=>{if(!done){done=true;res(v)}};$('[data-x]',o).onclick=()=>fin(false);
+  const loop=()=>{if(done||!o.isConnected)return;const v=cut+(goal-cut)*.28;if(v-last>.045){last=v;const b=p.getBoundingClientRect();burst(b.left+b.width*(dir<0?1-v:v),b.top+b.height*.115,{c:['#fff','#9fefff','#c9b8ff'],n:4,s:3.2,up:1.5,g:.16});tone(700+v*900+Math.random()*200,.05,'triangle',.05);tone(120+Math.random()*60,.05,'sawtooth',.025);vib(6)}cut=v;p.style.setProperty('--cut',cut.toFixed(4));if(cut>.985)return fin(true);requestAnimationFrame(loop)};requestAnimationFrame(loop);
+  p.onpointerdown=e=>{e.preventDefault();try{p.setPointerCapture(e.pointerId)}catch{}sx=e.clientX;base=goal;p.classList.add('grab')};
+  p.onpointermove=e=>{if(sx===null)return;const d=(e.clientX-sx)/p.offsetWidth;if(!dir){if(Math.abs(d)<.03)return;dir=d<0?-1:1;p.classList.toggle('rtl',dir<0);p.classList.add('cutting')}goal=clamp(Math.max(goal,base+d*dir*1.12),0,1);if(goal>.93)goal=1};
+  p.onpointerup=p.onpointercancel=()=>{sx=null;p.classList.remove('grab')};p.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();dir=dir||1;p.classList.add('cutting');goal=1}}});
  if(!ok){o.remove();return}
- const r=await act(null,openBooster(),'Ouverture refusée par le serveur.');if(!r){o.remove();return}
- const top=Math.min(...r.map(x=>x.c.r));o.style.setProperty('--gc',HEX[top]);p.classList.add('torn');SFX.tear();vib([30,40,60]);burst(...mid(p),{c:top?[HEX[top],'#fff']:RAIN,n:36,s:9});
- const f=document.createElement('div');f.className='flash';o.append(f);f.animate([{opacity:0},{opacity:.9,offset:.25},{opacity:0}],{duration:650,delay:180});await wait(REDUCED?50:520);
+ p.onpointerdown=p.onpointermove=null;p.classList.add('wait');
+ const r=await act(null,openBooster(),NOCFG());if(!r){o.remove();return}
+ const top=Math.min(...r.map(x=>x.c.r));o.style.setProperty('--gc',HEX[top]);p.classList.add('torn');SFX.tear();vib([30,40,60]);await wait(REDUCED?0:420);burst(...mid(p),{c:top?[HEX[top],'#fff']:RAIN,n:34,s:9});
+ const f=document.createElement('div');f.className='flash';o.append(f);f.animate([{opacity:0},{opacity:.75,offset:.3},{opacity:0}],{duration:700,easing:'ease-out'});await wait(REDUCED?50:230);
  $('.pw',o).remove();const w=document.createElement('div');w.style.cssText='display:grid;justify-items:center;gap:22px;width:100%';w.innerHTML=`<div class="table">${r.map((x,i)=>`<div class="fc r${x.c.r}" data-i="${i}" role="button" tabindex="0" aria-label="Révéler la carte ${i+1}"><div class="fl">${BACK}${cardH(x.c,{tag:'div'})}</div></div>`).join('')}</div><div class="row"><button class="btn lg" id="all">Tout révéler</button></div>`;o.append(w);
  const F=$$('.fc',w),tb=$('.table',w).getBoundingClientRect();if(!REDUCED)F.forEach((e,i)=>{const q=e.getBoundingClientRect(),dx=tb.left+tb.width/2-q.left-q.width/2,dy=tb.top+tb.height/2-q.top-q.height/2;e.animate([{transform:`translate(${dx}px,${dy+90}px) scale(.5)`,opacity:0},{transform:`translate(${dx+(i-2.5)*tb.width*.1}px,${dy+Math.abs(i-2.5)*9}px) rotate(${(i-2.5)*9}deg)`,opacity:1,offset:.45},{transform:`translate(${dx+(i-2.5)*tb.width*.1}px,${dy+Math.abs(i-2.5)*9}px) rotate(${(i-2.5)*9}deg)`,offset:.65},{transform:'none'}],{duration:1150,easing:'cubic-bezier(.3,.9,.3,1)',fill:'backwards'})});
  await wait(REDUCED?0:900);let busy=Promise.resolve(),n=0;
@@ -1085,7 +1100,7 @@ function recap(rs){const all=rs.flat(),mp=new Map();all.forEach(x=>{const y=mp.g
  const e=modal(`<h2>${rs.length>1?pl(rs.length,'booster')+' ouverts':'Ton booster'}</h2><p class="mut" style="margin:4px 0 16px">${nw?pl(nw,'nouvelle carte','nouvelles cartes'):'Aucune nouvelle carte'} · meilleure : <b style="color:${RAR[l[0].c.r].c}">${RAR[l[0].c.r].n}</b></p><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(98px,1fr));max-height:56dvh;overflow:auto;padding:4px 4px 12px">${l.map((x,i)=>`<div class="st" style="--i:${Math.min(i,14)}">${cardH(x.c,{act:'insp',q:x.n})}<div style="text-align:center;margin-top:7px"><span class="badge ${x.isNew?'n':''}">${x.isNew?'Nouveau':'Doublon'}</span></div></div>`).join('')}</div>
  <div class="row wrap" style="margin-top:14px">${v?`<button class="btn grow" id="rr">${ic('recy')} Recycler les doublons · ${N(v)} ${coin}</button>`:''}${stock().n||me.x>0?`<button class="btn pri grow" id="nx">Ouvrir le suivant</button>`:'<button class="btn pri grow" data-act="close">Continuer</button>'}</div>`,{w:1});
  const nx=$('#nx',e);if(nx)nx.onclick=()=>{closeM(e);openFlow()};const rr=$('#rr',e);if(rr)rr.onclick=async()=>{const xy=mid(rr);await act(rr,Promise.all(d.map(x=>T.recycle(x.c,x.n))));rr.remove();flyCoins(xy)}}
-async function openMany(btn){if(opening)return;opening=true;const n=stock().n,rs=[];btn.classList.add('load');try{for(let i=0;i<n;i++){const r=await openBooster();if(!r)break;rs.push(r)}}catch(e){fail()}btn.classList.remove('load');opening=false;if(rs.length){const b=Math.min(...rs.flat().map(x=>x.c.r));if(b<=1){SFX.win(b);burst(innerWidth/2,innerHeight/3,{c:b?GOLD:RAIN,n:40,s:11})}recap(rs)}}
+async function openMany(btn){if(opening)return;opening=true;const n=stock().n,rs=[];btn.classList.add('load');try{for(let i=0;i<n;i++){const r=await openBooster();if(!r)break;rs.push(r)}}catch(e){fail(NOCFG())}btn.classList.remove('load');opening=false;if(rs.length){const b=Math.min(...rs.flat().map(x=>x.c.r));if(b<=1){SFX.win(b);burst(innerWidth/2,innerHeight/3,{c:b?GOLD:RAIN,n:40,s:11})}recap(rs)}}
 
 /* ================= PAGES ================= */
 const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1e3)),h=Math.floor(s/3600);return(h?h+' h ':'')+String(Math.floor(s%3600/60)).padStart(2,'0')+(h?' min':':'+String(s%60).padStart(2,'0'))};
@@ -1236,7 +1251,7 @@ async function rename(n){if(!PSEUDO.test(n))throw Error(badP);const id=n.toLower
 async function create(n){const id=n.toLowerCase();if(await db.get(U('n')))return rename(n);if(await db.get('names/'+id))throw Error('Ce pseudo est déjà pris.');try{await db.update({[`names/${id}`]:uid,[`login/${id}`]:loginId(),[U('n')]:n,[U('t')]:TS,[U('c')]:CONFIG.DEPART_PIECES,[U('a')]:Math.ceil(now())-CONFIG.DEPART_BOOSTERS*BMS,[U('x')]:0})}catch(e){throw Error('Création refusée : ce pseudo est peut-être pris, ou les règles Firebase ne sont pas à jour.')}}
 let offs=[];
 async function enter(){offs.forEach(f=>f());offs=[];boot(.8,'Chargement de ta collection');let first;const got=new Promise(r=>first=r);offs.push(db.on('users/'+uid,v=>{onMe(v);first()}));await got;if(!me?.n)return authUI('name');
- isAdmin=!!await db.get('admins/'+uid).catch(()=>null);if(isAdmin||db.demo)await publish().catch(e=>console.warn(e));if(!await db.get('config'))modal(`<h2>Dernière étape</h2><p class="mut" style="margin:10px 0">Le jeu n’est pas encore initialisé. Dans la console Firebase, ajoute ton identifiant dans <b>admins</b> avec la valeur <b>true</b>, puis recharge la page.</p><p style="overflow-wrap:anywhere;margin-bottom:14px"><code>${esc(uid)}</code></p><button class="btn pri full" data-act="copyId">Copier l’identifiant</button>`);
+ isAdmin=!!await db.get('admins/'+uid).catch(()=>null);if(isAdmin||db.demo)await publish().catch(e=>{console.warn(e);fail('Réglages non publiés : vérifie les règles Firebase.')});hasCfg=!!await db.get('config');offs.push(db.on('config',v=>hasCfg=!!v));if(!hasCfg)modal(`<h2>Dernière étape</h2><p class="mut" style="margin:10px 0">Le jeu n’est pas encore initialisé. Dans la console Firebase, ajoute ton identifiant dans <b>admins</b> avec la valeur <b>true</b>, puis recharge la page.</p><p style="overflow-wrap:anywhere;margin-bottom:14px"><code>${esc(uid)}</code></p><button class="btn pri full" data-act="copyId">Copier l’identifiant</button>`);
  $('#auth').classList.add('hide');$('#auth').innerHTML='';$('#app').classList.remove('hide');$('#ava').textContent=me.n[0].toUpperCase();ready=true;onMe(me);const [p,a]=location.hash.slice(1).split('/');go(p||'home',a||null,false);boot(1,'');setTimeout(unboot,200);
  offs.push(db.on('mail/'+uid,onMail),db.on('trades',onTr,{by:'f',eq:uid}),db.on('trades',v=>{trT=v||{};dots();if(page==='market'&&V.ms==='trades')PG.market.fill()},{by:'to',eq:uid}));perf()}
 /* passe seul en graphismes légers si le PC rame */
