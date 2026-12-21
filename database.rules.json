@@ -19,7 +19,13 @@
       ".read": "auth!=null&&root.child('admins').child(auth.uid).val()===true",
       "$n": {
         ".read": "auth!=null",
-        ".write": "auth!=null&&!data.exists()&&newData.val()===auth.uid&&$n.matches(/^[a-z0-9_]{3,16}$/)&&!root.child('users').child(auth.uid).child('n').exists()&&newData.parent().parent().child('users').child(auth.uid).child('n').val().toLowerCase()===$n"
+        ".write": "auth!=null&&((!data.exists()&&newData.val()===auth.uid&&$n.matches(/^[a-z0-9_]{3,16}$/)&&newData.parent().parent().child('users').child(auth.uid).child('n').val().toLowerCase()===$n)||(data.val()===auth.uid&&!newData.exists()&&newData.parent().parent().child('users').child(auth.uid).child('n').val().toLowerCase()!==$n))"
+      }
+    },
+    "login": {
+      "$n": {
+        ".read": true,
+        ".write": "auth!=null&&((newData.exists()&&newData.val()===auth.token.email&&newData.parent().parent().child('names').child($n).val()===auth.uid)||(!newData.exists()&&root.child('names').child($n).val()===auth.uid&&!newData.parent().parent().child('names').child($n).exists()))"
       }
     },
     "users": {
@@ -27,7 +33,7 @@
         ".read": "auth!=null&&(auth.uid===$uid||root.child('admins').child(auth.uid).val()===true)",
         "n": {
           ".read": "auth!=null",
-          ".write": "auth!=null&&auth.uid===$uid&&!data.exists()&&newData.isString()&&newData.val().matches(/^[A-Za-z0-9_]{3,16}$/)&&newData.parent().parent().parent().child('names').child(newData.val().toLowerCase()).val()===auth.uid"
+          ".write": "auth!=null&&auth.uid===$uid&&(!data.exists()||data.val().toLowerCase()===newData.val().toLowerCase()||!newData.parent().parent().parent().child('names').child(data.val().toLowerCase()).exists())&&newData.isString()&&newData.val().matches(/^[A-Za-z0-9_]{3,16}$/)&&newData.parent().parent().parent().child('names').child(newData.val().toLowerCase()).val()===auth.uid"
         },
         "t": {
           ".write": "auth!=null&&auth.uid===$uid&&!data.exists()&&newData.val()===now"
