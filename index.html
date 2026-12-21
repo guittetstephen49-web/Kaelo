@@ -237,6 +237,10 @@ input[type=range]{width:100%;accent-color:var(--a1);height:34px}
 .x{position:absolute;right:12px;top:12px;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;z-index:5}
 .insp{display:grid;gap:22px;justify-items:center;width:min(820px,100%);position:relative;animation:spr .45s var(--spring)}.insp .hold{width:min(300px,70vw,46dvh);touch-action:none;position:relative}
 .insp .inf{width:min(360px,100%);display:grid;gap:12px}@media(min-width:760px){.insp{grid-template-columns:1fr 1fr;align-items:center}.insp .hold{width:min(350px,38vw,60dvh);justify-self:end}.insp .inf{justify-self:start}}
+/* zoom plein écran */
+.ov.zoom{z-index:58;padding:0;overflow:hidden;background:radial-gradient(75vmax 75vmax at 50% 50%,color-mix(in srgb,var(--zc) 26%,#07060f),#05040c 78%);backdrop-filter:none;-webkit-backdrop-filter:none}
+.zc{position:relative;width:min(90vw,calc((100dvh - 84px)*.7143));animation:zin .45s var(--out)}.zc .hold{touch-action:none;cursor:zoom-out}.insp .hold{cursor:zoom-in}@keyframes zin{from{opacity:0;transform:scale(.72)}}
+.zoom .x{top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));background:rgba(8,6,20,.6)}
 #toasts{position:fixed;top:calc(var(--top) + 10px + env(safe-area-inset-top));left:0;right:0;z-index:95;display:grid;justify-items:center;gap:8px;pointer-events:none;padding:0 14px}
 .toast{display:flex;gap:10px;align-items:center;max-width:460px;padding:11px 17px;border-radius:15px;background:#1c1938;border:1px solid var(--line2);box-shadow:var(--sh);font-size:14.5px;font-weight:500;animation:tin .45s var(--spring)}.toast.out{opacity:0;transform:translateY(-16px);transition:.25s}.toast i{width:9px;height:9px;border-radius:50%;background:var(--tc,var(--a2));box-shadow:0 0 10px var(--tc,var(--a2));flex:none}@keyframes tin{from{opacity:0;transform:translateY(-30px)}}
 .fly{position:fixed;z-index:96;width:22px;height:22px;left:0;top:0;pointer-events:none}
@@ -2580,7 +2584,7 @@ const slug=s=>strip(s).toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g
 const rnd=()=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]/2**32};
 const seeded=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/2**32};
 const coin='<svg class="coin"><use href="#coin"/></svg>', REDUCED=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const ICO={boost:'<path d="M6 3h12v18H6zM6 7h12M6 18h12"/><path d="m13 9.5-3 3.8h3.4L11 16"/>',coll:'<rect x="3" y="6" width="11" height="15" rx="2"/><path d="m9 3 9.5 2.4a2 2 0 0 1 1.4 2.4L17.5 17"/>',shop:'<path d="M4 9h16l-1 11H5zM8 9V7a4 4 0 0 1 8 0v2"/>',mkt:'<path d="M4 8h14l-4-4M20 16H6l4 4"/>',quest:'<path d="M12 3l2.6 5.6 6 .7-4.4 4.1 1.2 6L12 16.4 6.600 19.400l1.200-6L3.400 9.300l6-.7z"/>',x:'<path d="M5 5l14 14M19 5 5 19"/>',recy:'<path d="M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5"/>',back:'<path d="M15 5l-7 7 7 7"/>'};
+const ICO={boost:'<path d="M6 3h12v18H6zM6 7h12M6 18h12"/><path d="m13 9.5-3 3.8h3.4L11 16"/>',coll:'<rect x="3" y="6" width="11" height="15" rx="2"/><path d="m9 3 9.5 2.4a2 2 0 0 1 1.4 2.4L17.5 17"/>',shop:'<path d="M4 9h16l-1 11H5zM8 9V7a4 4 0 0 1 8 0v2"/>',mkt:'<path d="M4 8h14l-4-4M20 16H6l4 4"/>',quest:'<path d="M12 3l2.6 5.6 6 .7-4.4 4.1 1.2 6L12 16.4 6.600 19.400l1.200-6L3.400 9.300l6-.7z"/>',x:'<path d="M5 5l14 14M19 5 5 19"/>',recy:'<path d="M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5"/>',full:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',back:'<path d="M15 5l-7 7 7 7"/>'};
 const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICO[n]}</svg>`;
 
 /* ================= CARTES ================= */
@@ -2848,12 +2852,21 @@ const stopGyro=()=>{if(gyro){removeEventListener('deviceorientation',gyro);gyro=
 async function startGyro(h){if(!gyroOn||!canGyro()||REDUCED)return;const D=DeviceOrientationEvent;try{if(D.requestPermission&&await D.requestPermission()!=='granted')return}catch{return}if(!h.isConnected)return;stopGyro();
  let b0=null,g0=0;const card=$('.card',h),wrap=x=>((x+540)%360)-180;gyro=v=>{if(v.beta===null||v.gamma===null||!h.isConnected)return;const a=screen.orientation?.angle??window.orientation??0,x=a===90?v.beta:a===270||a===-90?-v.beta:v.gamma,y=a===90?-v.gamma:a===270||a===-90?v.gamma:v.beta;
   if(b0===null){b0=y;g0=x}const dy=clamp(wrap(y-b0),-60,60),dx=clamp(wrap(x-g0),-60,60);b0=wrap(b0+dy*.006);g0=wrap(g0+dx*.006);h.gy=1;if(finger)return;const r=h.getBoundingClientRect();tilt(card,r.left+r.width*(.5+clamp(dx/44,-.5,.5)),r.top+r.height*(.5+clamp(dy/44,-.5,.5)),1)};addEventListener('deviceorientation',gyro)}
+/* la carte suit le doigt, la souris ou le gyroscope ; un appui bref lance « tap » */
+function bindHold(h,tap){const card=$('.card',h);let x0=0,y0=0,t0=0,mv=true;startGyro(h);h.addEventListener('pointermove',ev=>{if(Math.hypot(ev.clientX-x0,ev.clientY-y0)>9)mv=true;tilt(card,ev.clientX,ev.clientY,1)});
+ h.addEventListener('pointerdown',ev=>{finger=true;mv=false;x0=ev.clientX;y0=ev.clientY;t0=Date.now();try{h.setPointerCapture(ev.pointerId)}catch{}tilt(card,ev.clientX,ev.clientY,1)});
+ ['pointerleave','pointerup','pointercancel'].forEach(t=>h.addEventListener(t,ev=>{finger=false;if(!h.gy&&(t!=='pointerup'||ev.pointerType==='touch'))untilt()}));h.addEventListener('click',()=>{if(!mv&&Date.now()-t0<350)tap()})}
+/* zoom plein écran : la carte seule, le plus grand possible */
+function zoomCard(k){if($('.zoom'))return;const c=BYK[k],R=document.documentElement;let fs=false;const out=()=>{if(fs&&!document.fullscreenElement)closeM(z)};
+ const z=modal(`<div class="zc r${c.r}" role="dialog" aria-modal="true" aria-label="${esc(c.name)} en plein écran">${c.r<=1?'<i class="aura"></i>':''}<div class="hold">${cardH(c,{tag:'div'})}</div></div><button class="x" data-act="close" aria-label="Quitter le plein écran">${ic('x')}</button>`,{raw:1,close:()=>{document.removeEventListener('fullscreenchange',out);if(fs&&document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});stopGyro();const h=$('.insp .hold');if(h)startGyro(h)}});
+ z.classList.add('zoom');z.style.setProperty('--zc',RAR[c.r].c);if(matchMedia('(pointer:coarse)').matches&&R.requestFullscreen)R.requestFullscreen({navigationUI:'hide'}).then(()=>{fs=true;if(z.gone)document.exitFullscreen?.()}).catch(()=>{});document.addEventListener('fullscreenchange',out);
+ $$('.art[data-img]',z).forEach(showImg);bindHold($('.hold',z),()=>closeM(z));vib(12)}
 function inspect(k){const c=BYK[k],q=qty(k);if(!shared[c.an.slug])db.get('img/'+c.an.slug).catch(()=>null).then(m=>{shared[c.an.slug]??=m||{};if(m?.[k])setImg(c,m[k]);else rushImg(c)});else rushImg(c);const e=modal(`<div class="insp r${c.r}" role="dialog" aria-modal="true" aria-label="${esc(c.name)}"><div class="hold">${c.r<=1?'<i class="aura"></i>':''}${cardH(c,{tag:'div'})}</div><div class="inf"><div><span class="badge" style="color:${RAR[c.r].c}">${shards(c.r)} ${RAR[c.r].n}</span><h1 style="margin:8px 0 4px">${esc(c.name)}</h1><button class="link" style="padding-left:0" data-act="anime" data-a="${c.an.slug}">${esc(c.an.name)} · n° ${c.no}</button></div>
  <div class="stats"><div><span class="mut sm">Exemplaires</span><b class="num">${q}</b></div><div><span class="mut sm">Prix de référence</span><b class="num">${N(price(c))} ${coin}</b></div></div>
- ${q>0?`<button class="btn pri" data-act="sell" data-k="${k}">Mettre en vente</button>`:''}${q>1?`<button class="btn" data-act="rec1" data-k="${k}">${ic('recy')} Recycler ${pl(q-1,'doublon')} · ${N(recyV(c,q-1))} ${coin}</button>`:''}
+ <button class="btn" data-act="zoom" data-k="${k}">${ic('full')} Plein écran</button>${q>0?`<button class="btn pri" data-act="sell" data-k="${k}">Mettre en vente</button>`:''}${q>1?`<button class="btn" data-act="rec1" data-k="${k}">${ic('recy')} Recycler ${pl(q-1,'doublon')} · ${N(recyV(c,q-1))} ${coin}</button>`:''}
  <button class="btn" data-act="offersOf" data-k="${k}">Voir les offres du marché</button>${isAdmin?`<button class="btn s" data-act="delimg" data-k="${k}">Admin : retirer l’image</button>`:''}<button class="btn" data-act="close">Fermer</button></div></div>`,{raw:1,close:()=>{halo(null);stopGyro()}});
- halo(RAR[c.r].c);const h=$('.hold',e),card=$('.card',h);h.addEventListener('pointermove',ev=>tilt(card,ev.clientX,ev.clientY,1));startGyro(h);h.addEventListener('pointerdown',ev=>{finger=true;try{h.setPointerCapture(ev.pointerId)}catch{}tilt(card,ev.clientX,ev.clientY,1)});['pointerleave','pointerup','pointercancel'].forEach(t=>h.addEventListener(t,ev=>{finger=false;if(!h.gy&&(t!=='pointerup'||ev.pointerType==='touch'))untilt()}));
- if(!REDUCED){const r=h.getBoundingClientRect();let i=0;const go=()=>{if(e.gone||h.gy||i>34||(i&&h.matches(':hover')))return i>34&&!h.gy&&untilt();const a=i++/34*6.28;tilt(card,r.left+r.width*(.5+.42*Math.sin(a)),r.top+r.height*(.5-.3*Math.cos(a)),1);setTimeout(go,38)};setTimeout(go,300)}}
+ halo(RAR[c.r].c);const h=$('.hold',e),card=$('.card',h);bindHold(h,()=>zoomCard(k));
+ if(!REDUCED){const r=h.getBoundingClientRect();let i=0;const go=()=>{if(e.gone||h.gy||$('.zoom')||i>34||(i&&h.matches(':hover')))return i>34&&!h.gy&&untilt();const a=i++/34*6.28;tilt(card,r.left+r.width*(.5+.42*Math.sin(a)),r.top+r.height*(.5-.3*Math.cos(a)),1);setTimeout(go,38)};setTimeout(go,300)}}
 
 /* ================= OUVERTURE DE BOOSTER ================= */
 const packH=()=>`<div class="pk"><svg viewBox="0 0 100 100"><use href="#mark"/></svg><span class="logo"><b>${esc(GAME_NAME)}</b></span><small>6 cartes</small></div>`;
@@ -2962,7 +2975,7 @@ addEventListener('popstate',()=>{if(ready){const [p,a]=location.hash.slice(1).sp
 
 /* ================= ACTIONS ================= */
 const ACT={
- buyOpen:e=>{closeM(e.closest('.ov'));buyOpen()},close:e=>closeM(e.closest('.ov')||undefined),open:()=>openFlow(),many:b=>openMany(b),insp:e=>inspect(e.dataset.k),
+ zoom:e=>zoomCard(e.dataset.k),buyOpen:e=>{closeM(e.closest('.ov'));buyOpen()},close:e=>closeM(e.closest('.ov')||undefined),open:()=>openFlow(),many:b=>openMany(b),insp:e=>inspect(e.dataset.k),
  anime:e=>{$$('.ov').forEach(closeM);go('coll',e.dataset.a)},
  seg:e=>{const s=e.closest('.seg'),i=[...s.querySelectorAll('button')].indexOf(e);s.style.setProperty('--n',i);$$('button',s).forEach(b=>b.classList.toggle('on',b===e));V[s.dataset.seg]=e.dataset.v;if(s.dataset.seg==='ag')V.an=$('#an').value;if(s.dataset.seg==='co')LS.set('co',V.co);if(e.dataset.v!=='offers')V.mk=null;setTimeout(()=>render(false),180)},
  cr:e=>{V.cr=+e.dataset.v;$$('.chip',e.parentElement).forEach(c=>c.classList.toggle('on',c===e));PG.coll.fill()},mr:e=>{V.mr=+e.dataset.v;$$('.chip',e.parentElement).forEach(c=>c.classList.toggle('on',c===e));PG.market.list()},
