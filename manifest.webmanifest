@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "MELEC-MTNE",
+  "short_name": "MELEC",
+  "description": "Le site de jeux de Stephen et Sacha : gros jeux 3D, parties en ligne entre potes et arcade.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#121315",
+  "theme_color": "#121315",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
