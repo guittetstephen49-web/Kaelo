@@ -98,8 +98,8 @@
 },
 "r": {
 ".read": "auth!=null",
-".write": "auth!=null&&auth.uid===$uid&&!root.child('bans').child(auth.uid).exists()&&newData.val()===(data.exists()?data.val():0)+1",
-".validate": "newData.isNumber()"
+".write": "auth!=null&&auth.uid===$uid&&!root.child('bans').child(auth.uid).exists()",
+".validate": "newData.isNumber()&&(auth.uid!==$uid||newData.val()===(data.exists()?data.val():0)+1)"
 },
 "b": {
 ".read": "auth!=null",
